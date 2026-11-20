@@ -1,6 +1,7 @@
 ---
 description: 格式转换：EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游）
 prompt_mode: replace
+tools: read, bash, write
 ---
 
 

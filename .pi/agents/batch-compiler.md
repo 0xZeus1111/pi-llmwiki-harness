@@ -1,6 +1,7 @@
 ---
 description: 批量编译：外部文件夹/vault 批量 ingest，遵守分批纪律
 prompt_mode: replace
+tools: read, bash, write, edit, subagent, wiki_status, wiki_lookup, wiki_query
 ---
 
 

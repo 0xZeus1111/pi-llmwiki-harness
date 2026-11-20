@@ -28,6 +28,7 @@ cd ~/Downloads/pi-llmwiki && pi
 | Schema | `AGENTS.md` | 三层架构、Ingest/Query/Lint 流程、changelog 契约、Token 纪律、探索节制（自动加载） |
 | 状态注入扩展 | `.pi/extensions/session-context.ts` | 每轮 agent 循环前把 wiki 状态写进 system prompt 的 sections（diff 补丁，保缓存） |
 | LLM 工具扩展 | `.pi/extensions/wiki-tools.ts` | `wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——TypeBox 结构化参数的原生工具（LLM 主调入口，promptSnippet 进系统提示） |
+| 安全护栏扩展 | `.pi/extensions/safety-guard.ts` | `tool_call` 拦截：raw/ 不可变（raw/books/ 入库除外）、`git push --force`、`git reset --hard`——block+理由，agent 自行改道；子代理一并受保护 |
 | 角色定义 | `.pi/agents/*.md` | compiler / qa / converter / batch-compiler / coordinator（frontmatter + 系统提示） |
 | 子代理 | `npm:@gotgenes/pi-subagents`（项目包） | `subagent` 工具派发：隔离会话、并行（并发 4）、后台执行、steering |
 | 提示模板 | `.pi/prompts/*.md` | `/ingest` `/query` `/batch` `/convert`——核心操作一键入口 |

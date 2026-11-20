@@ -1,6 +1,7 @@
 ---
 description: 质量检查：lint + 验证编译产出，自动修复安全类问题
 prompt_mode: replace
+tools: read, bash, edit, wiki_status, wiki_lookup, wiki_lint
 ---
 
 
