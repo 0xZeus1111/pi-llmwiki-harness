@@ -31,10 +31,10 @@ cd ~/Downloads/pi-llmwiki && pi
 | 角色定义 | `.pi/agents/*.md` | compiler / qa / converter / batch-compiler / coordinator（frontmatter + 系统提示） |
 | 子代理 | `npm:@gotgenes/pi-subagents`（项目包） | `subagent` 工具派发：隔离会话、并行（并发 4）、后台执行、steering |
 | 提示模板 | `.pi/prompts/*.md` | `/ingest` `/query` `/batch` `/convert`——核心操作一键入口 |
-| 技能 | `.pi/skills/wiki-scripting/` | 22 个确定性脚本速查手册（按需加载，不占常驻上下文） |
+| 技能 | `.pi/skills/wiki-scripting/` | 19 个确定性脚本速查手册（按需加载，不占常驻上下文） |
 | MCP | 全局 `~/.pi/agent/mcp.json` | basic-memory（12 个 `bm_*` 工具，跨项目记忆） |
 | 页面模板 | `templates/页面格式.md` | wiki 页面格式唯一权威来源 |
-| 确定性脚本 | `scripts/`（22 个） | index/log 确定性维护 + lint/status/changelog 门禁（与 strategy_wiki 双轨快照） |
+| 确定性脚本 | `scripts/`（19 个） | index/log 确定性维护 + lint/status/changelog 门禁（与 strategy_wiki 双轨快照） |
 
 ## 目录结构
 
@@ -49,7 +49,7 @@ pi-llmwiki/
 │   ├── health/            # lint 报告（不计页数）
 │   └── .changelog/        # compiler changelog JSON（apply-changelog 消费）
 ├── templates/页面格式.md   # 页面格式唯一权威来源
-├── scripts/               # 22 个确定性脚本 + run-role.sh（headless 派发备用）
+├── scripts/               # 19 个确定性脚本 + run-role.sh（headless 派发备用）
 └── .pi/                   # pi 项目配置
     ├── extensions/        # 扩展：状态注入 + LLM 原生工具
     ├── agents/            # 角色定义（pi-subagents 发现 + run-role.sh 共用）
