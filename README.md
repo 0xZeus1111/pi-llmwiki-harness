@@ -27,7 +27,6 @@ cd ~/Downloads/pi-llmwiki && pi
 |---|---|---|
 | Schema | `AGENTS.md` | 三层架构、Ingest/Query/Lint 流程、changelog 契约、Token 纪律、探索节制（自动加载） |
 | 状态注入扩展 | `.pi/extensions/session-context.ts` | 每轮 agent 循环前把 wiki 状态写进 system prompt 的 sections（diff 补丁，保缓存） |
-| 命令扩展 | `.pi/extensions/wiki-ops.ts` | `/wiki-status` `/wiki-registry` `/lint` `/finish-cycle`（人手动入口） |
 | LLM 工具扩展 | `.pi/extensions/wiki-tools.ts` | `wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——TypeBox 结构化参数的原生工具（LLM 主调入口，promptSnippet 进系统提示） |
 | 角色定义 | `.pi/agents/*.md` | compiler / qa / converter / batch-compiler / coordinator（frontmatter + 系统提示） |
 | 子代理 | `npm:@gotgenes/pi-subagents`（项目包） | `subagent` 工具派发：隔离会话、并行（并发 4）、后台执行、steering |
@@ -52,7 +51,7 @@ pi-llmwiki/
 ├── templates/页面格式.md   # 页面格式唯一权威来源
 ├── scripts/               # 22 个确定性脚本 + run-role.sh（headless 派发备用）
 └── .pi/                   # pi 项目配置
-    ├── extensions/        # 扩展：状态注入 + slash 命令
+    ├── extensions/        # 扩展：状态注入 + LLM 原生工具
     ├── agents/            # 角色定义（pi-subagents 发现 + run-role.sh 共用）
     ├── prompts/           # /ingest /query /batch /convert 提示模板
     ├── skills/            # wiki-scripting 脚本速查（按需加载）
@@ -84,7 +83,7 @@ pi-llmwiki/
 
 ## 下一步
 
-1. **日常运行**：shell rc 加 alias 清 ANTHROPIC_* 变量（见快速开始第 2 步），交互体验 `/ingest` `/query` `/wiki-status` `/finish-cycle`
+1. **日常运行**：shell rc 加 alias 清 ANTHROPIC_* 变量（见快速开始第 2 步），交互体验 `/ingest` `/query` `/batch` `/convert`；状态 / lint / 收尾直接对话，LLM 走原生工具
 2. **灌第一个源**：拿一篇新文章跑通 `/ingest` → finish-cycle → commit 全流程
 3. **内容迁移**：决定 strategy_wiki 1124 页怎么搬（全量/选择性）
 4. **可选增强**：成本护栏（`pi-budget-guard` 扩展 + New-API 额度）

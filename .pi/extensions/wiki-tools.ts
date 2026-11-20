@@ -5,7 +5,6 @@
 // - parameters 用 typebox Type.Object（JSON Schema 校验；LLM 看到结构化签名，不再拼 shell）
 // - promptSnippet：一行进入默认系统提示 <tools> 节；promptGuidelines 追加到 <rules>
 //   （每条 guideline 必须点名工具本身，不能用"this"——模型不知道"this"指谁）
-// 与 wiki-ops.ts（slash 命令）的分工：工具 = LLM 主调的结构化入口；命令 = 人手动的会话入口
 // bash + python3 脚本仍是权威回退路径（脚本契约见 /skill:wiki-scripting）
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
