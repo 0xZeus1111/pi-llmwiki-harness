@@ -6,7 +6,7 @@
 
 核心隐喻：`raw/` = 源代码，你 = 编译器，`wiki/` = 编译产物，lint = 测试，query = 运行时。
 
-本目录由 **pi（earendil-works/pi）** 驱动：pi 自动加载本 `AGENTS.md` 进系统提示。核心操作的一键入口：`/ingest` `/query` `/batch` `/convert`（提示模板）；脚本细节按需查 `/skill:wiki-scripting`。
+本目录由 **pi（earendil-works/pi）** 驱动：pi 自动加载本 `AGENTS.md` 进系统提示。核心操作的一键入口：`/ingest` `/query` `/batch` `/convert`（提示模板）；脚本细节按需查 `wiki-scripting` skill（系统提示自动 advertise，按需加载）。
 
 ## 三层架构
 
@@ -54,7 +54,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `log.md` | Append-only 活动时间线 | 脚本 |
 | `.pi/agents/` | 角色定义（pi-subagents frontmatter + 系统提示；run-role.sh 共用） | coordinator |
 | `templates/页面格式.md` | 页面格式模板唯一权威来源 | compiler/qa 写页面前必读 |
-| `.pi/extensions/` | pi 扩展（会话状态注入 / slash 命令） | coordinator |
+| `.pi/extensions/` | pi 扩展（状态注入 / LLM 工具 / 安全护栏） | coordinator |
 | `scripts/` | 确定性脚本（index/log/lint/status） | 脚本，agent 永不手工替代 |
 
 ## 三个核心操作
@@ -89,7 +89,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 4. **关键**：如果答案有持久价值（比较分析、新发现的连接、综合视角），主动建议 filed back 到 `wiki/synthesis/` 作为新永久页
 5. 写 log
 
-**Query-as-contribution 是核心循环**——每次好的提问都应该让 wiki 更丰富。
+**Query-as-contribution 是核心循环**——每次好的提问都应该让 wiki 更丰富。涉及历史背景、项目经验、排错记录的问题，先用 basic-memory MCP（`bm_search`）检索历史笔记再合成。
 
 ### 操作 3: Lint（健康检查）
 
@@ -106,6 +106,13 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 9. 写 log
 
 页面计数和未编译源的机器口径统一由 `python3 scripts/wiki-status.py --json` 提供，任何人不得各自实现一套扫描逻辑。
+
+### 其他操作（路由判定，coordinator 直接处理）
+
+- **Convert（格式转换入库）**：用户甩进 .epub/.pdf/.docx 要入库 → 派 `converter` 角色转成干净 md 入 raw/books/，成功后走 Ingest 编译；converter 返回 `needs_decision: true`（缺依赖/覆盖确认）时转达用户
+- **Preview（快速评估 PDF）**："看看这个 PDF 讲什么"/不确定是否值得编译 → `bash scripts/pdf2md.sh <input.pdf>` 产出带 `preview: true` 的 md，读了给摘要与评估意见；用户决定编译后再 converter（修复 pdf2md 残留问题）→ compiler
+- **Batch（批量导入）**：外部文件夹/vault → 派 `batch-compiler` 角色；超过 15 个文件分批（每批 10-15 个）；同作者/同系列/共享 ≥5 页的多个源合并为单个 compiler 任务（上限 2-3 源/pass）
+- **Curation（策展对话）**：讨论方向/删减/重组 → 直接对话，用 `wiki_status` + `wiki_lookup` 了解全貌，不全文读 index
 
 ## Wiki 页面格式约定
 
@@ -271,5 +278,6 @@ bash scripts/export-public.sh
 - `[[wikilinks]]`：Obsidian 兼容的内部链接
 - 内置 7 工具：read / bash / edit / write / grep / find / ls（pi 内核）
 - **wiki 原生工具**（`.pi/extensions/wiki-tools.ts`，LLM 主调的结构化入口）：`wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——bash + python3 脚本为权威回退
+- basic-memory MCP（`bm_*` 工具，全局 `~/.pi/agent/mcp.json`）：跨项目历史记忆；仅在需要历史背景/项目经验或持久化新发现时使用，不与 wiki 检索混用
 - 本地文件读写：直接操作 wiki 内文件
 - Git：版本控制 wiki 的演化
