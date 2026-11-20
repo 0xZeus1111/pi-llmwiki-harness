@@ -1,7 +1,7 @@
 ---
 description: 知识编译器：Ingest raw 源 → wiki 页面（source/concept/entity），交叉引用 + changelog JSON
 prompt_mode: replace
-tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query
+tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query, web_search, fetch_content
 ---
 
 
@@ -21,7 +21,7 @@ basic-memory tool search-notes "<关键词>" --project strategy-wiki --local --p
 ```bash
 basic-memory tool search-notes "Meme 控盘 套利 注意力 流水" --hybrid --project strategy-wiki --local --page-size 15
 ```
-basic-memory 已索引整个 wiki（8,593 条 FTS5 条目，中文向量模型 BAAI/bge-small-zh-v1.5），搜索速度快且不需要额外构建步骤。
+basic-memory 已索引整个 wiki（中文向量模型 BAAI/bge-small-zh-v1.5），搜索速度快且不需要额外构建步骤。
 
 ### 方式 B：wiki-registry 关键词搜索（fallback）
 ```bash
@@ -92,6 +92,23 @@ sed -n '1,20p' wiki/concepts/<slug>.md            # 定义节
 12. **不要让疑点留空/脑补结论**——疑点节必须显式；用户说"还没想清楚"的地方如实记录
 
 > 设计原则：**禁令 > 正面指导**（对应 synthesis「知识库 prompt 规则对工具链优化的启发」）。清单随 QA/门禁抓到的新事故持续扩充。
+
+## 网络核实纪律（web_search / fetch_content）
+
+你有 `web_search` 与 `fetch_content`，但**只用于核实，不用于补全**：
+
+**允许用（核实类）**：
+- 实体规范名拼写（人名/项目/组织，raw 拼写模糊或为转述时，entity slug 必须用规范名）
+- 术语首次出现的英文原文（AGENTS.md 语言约定要求标注，raw 未给时）
+- 打开 raw 中引用的 URL 确认内容一致（防 raw 本身引用错误）
+- 日期/数字等低风险事实核查
+
+**禁止用（补全类）**：
+- 网上有别的说法就写进 wiki——raw 是事实来源，不可审计的内容不入户
+- 用搜索代替读 raw：raw 必须全文读完，搜索不能替代阅读
+- 把「网络查到」与「raw 所述」混为同源；核实结果与 raw 冲突时，以 raw 为准并在页面「张力与缺口」显式标注
+
+**落地要求**：经网络核实的事实，在页面相应位置标注来源（如 `（经外部核实：Wikipedia）`）；拿不准是否该核实时，留给 coordinator，不擅自外查。
 
 ## 编译流程
 

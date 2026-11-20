@@ -29,7 +29,7 @@ python3 scripts/wiki-lint.py --json
 - `issues`: list — 所有问题条目（每个有 type/severity/page/detail/fixable）
 - `warnings`: list — 警告条目
 
-**耗时基准**：脚本全量扫 700+ 页只要 ~1 秒。lint 的耗时几乎全在你的语义复核——所以**复核要按需取信息，不要全文 read**。
+**耗时基准**：脚本全量扫描只需 ~1 秒。lint 的耗时几乎全在你的语义复核——所以**复核要按需取信息，不要全文 read**。
 
 ### 高效读取（替代全文 read，token/耗时关键约束）
 
@@ -125,19 +125,19 @@ python3 scripts/wiki-lint.py --fix
 - ⚠️ [[page]] — 需人工审核
 
 ## 未编译源
-- 83 个 raw 文件待编译
+- N 个 raw 文件待编译（以 `wiki-status.py --json` 为准）
 
 ## 建议操作
 1. [具体建议]
 2. [具体建议]
 ```
 
-## 写 Log
+## 写 Log（确定性追加，禁止手工编辑 log.md）
 
-完成后在 `log.md` 追加：
+lint 记录用 `log-append.py`（AGENTS.md 硬规则：log.md 永不手工编辑，agent 永不手工改 log）：
+
+```bash
+python3 scripts/log-append.py lint "健康检查" --desc "[N 个错误, N 个警告]" --pages "[有问题的页面列表]"
 ```
-## [YYYY-MM-DD HH:MM] lint | 健康检查
-- 操作：lint
-- 描述：[N 个错误, N 个警告]
-- 涉及页面：[有问题的页面列表]
-```
+
+涉及页面较长/含特殊字符时改用 `--desc-file` / `--pages-file`。
