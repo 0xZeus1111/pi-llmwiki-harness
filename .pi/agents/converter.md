@@ -1,8 +1,8 @@
 ---
-name: converter
-description: 文件格式转换器。把 EPUB/PDF/DOCX 转成干净 Markdown 入库 raw/books/，是 compiler 的上游（ingress 前处理）。
-tools: Read, Write, Edit, Bash, Glob, Grep
+description: 格式转换：EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游）
+prompt_mode: replace
 ---
+
 
 # Format Converter
 

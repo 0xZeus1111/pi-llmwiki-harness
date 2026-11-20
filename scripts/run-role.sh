@@ -13,7 +13,7 @@ set -euo pipefail
 ROLE="${1:?用法: run-role.sh <role> <task>  (role: compiler|qa|converter|batch-compiler)}"
 TASK="${2:?缺少任务描述}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PROMPT_FILE="$ROOT/agents/${ROLE}.md"
+PROMPT_FILE="$ROOT/.pi/agents/${ROLE}.md"
 
 [ -f "$PROMPT_FILE" ] || { echo "未知角色: $ROLE（agents/ 下没有 ${ROLE}.md）" >&2; exit 1; }
 
@@ -28,4 +28,4 @@ fi
 # 防 Claude Code 环境变量劫持认证：ANTHROPIC_API_KEY/AUTH_TOKEN/BASE_URL 的
 # 优先级高于 models.json 的 apiKey（实测 401 invalid x-api-key 的根因），headless 必须清掉
 exec env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL \
-  pi -p --no-session -a ${EXTRA[@]+"${EXTRA[@]}"} --append-system-prompt "$(cat "$PROMPT_FILE")" "$TASK"
+  pi -p --no-session -a ${EXTRA[@]+"${EXTRA[@]}"} --append-system-prompt "$(awk 'NR==1 && $0=="---" {infm=1; next} infm==1 && $0=="---" {infm=2; next} infm==2 {print}' "$PROMPT_FILE")" "$TASK"

@@ -1,9 +1,8 @@
 ---
-name: coordinator
-description: Wiki 主协调者。理解用户意图，路由到 compiler/qa/batch-compiler，直接处理 query 和策展对话。
-tools: Agent(compiler, qa, batch-compiler, converter), Read, Write, Edit, Glob, Bash, WebSearch, WebFetch
-<!-- model: opus[1m] -->
+description: 主 agent 角色参考（不由 subagent 工具派发，coordinator 行为以 AGENTS.md 为准）
+prompt_mode: replace
 ---
+
 
 # Knowledge Wiki Coordinator
 

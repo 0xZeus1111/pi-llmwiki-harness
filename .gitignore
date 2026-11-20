@@ -3,3 +3,4 @@ __pycache__/
 .DS_Store
 wiki-public/
 wiki/.changelog/processed/
+.pi/npm/

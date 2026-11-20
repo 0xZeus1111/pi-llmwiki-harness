@@ -26,14 +26,14 @@ pi 会自动加载 `AGENTS.md` 进系统提示；`.pi/extensions/` 下的扩展�
 | Claude Code 机制 | 本目录实现 | 状态 |
 |------|------|------|
 | `CLAUDE.md` schema（270 行） | `AGENTS.md`（pi 自动加载） | ✅ 全量迁移，流程语义不变 |
-| `.claude/agents/*.md`（5 个 subagent） | `agents/*.md` 角色提示词 + `scripts/run-role.sh` headless 派发 | ✅ 已校准（`-p --no-session -a --append-system-prompt`） |
-| subagent 隔离会话/并行 | 社区扩展 `@gotgenes/pi-subagents`（生态实证存在） | ⬜ 推荐安装，`pi install` |
+| `.claude/agents/*.md`（5 个 subagent） | `.pi/agents/*.md` 角色定义（pi-subagents 发现）+ `scripts/run-role.sh` headless 备用 | ✅ 已迁移并实测 |
+| subagent 隔离会话/并行 | `@gotgenes/pi-subagents` 已装（`subagent` 工具派发，并行+后台+steering） | ✅ 已安装 |
 | SessionStart hook（wiki 状态注入） | `.pi/extensions/session-context.ts`（`before_agent_start` 事件） | ✅ 已校准（sections diff 注入，实测事件触发） |
 | UserPromptSubmit hook（探索节制） | AGENTS.md 静态内容（pi 自动加载进系统提示） | ✅ 已定案，不逐轮注入 |
 | Stop hook（QA 检查） | `agent_end` 事件 / 手动 `finish-cycle` | ⬜ 未实现 |
 | `scripts/` 22 个确定性脚本 | 原样拷贝（含 `__pycache__` 清理） | ✅ 已核实无硬编码路径 |
 | `.claude/templates/页面格式.md` | `templates/页面格式.md`（原样） | ✅ |
-| MCP：basic-memory（跨项目记忆） | pi 1.5.2 已内置 MCP（`pi mcp`），可接 basic-memory 为 MCP server | ⬜ 待接入 |
+| MCP：basic-memory（跨项目记忆） | 全局 MCP（`~/.pi/agent/mcp.json`，uvx stdio，codemode 暴露 12 个 bm_* 工具） | ✅ 已连接实测 |
 | MCP：codegraph（代码索引） | 不适用（本目录无代码库） | — |
 | 内置权限系统 | pi 无弹窗；`tool_call` 钩子策略扩展 | ❌ TODO（见 AGENTS.md 安全节） |
 | 成本护栏 | spending-guard（内置）+ `pi-budget-guard`/`pi-turn-limit`（扩展）+ New-API 网关硬限额 | ⬜ 配置期决定 |
@@ -51,12 +51,14 @@ pi-llmwiki/
 │   ├── sources/ concepts/ entities/ synthesis/ notes/
 │   ├── health/            # lint 报告（不计页数）
 │   └── .changelog/        # compiler changelog JSON（apply-changelog 消费）
-├── agents/                # 4 角色 + coordinator 提示词
 ├── templates/页面格式.md   # 页面格式唯一权威来源
 ├── scripts/               # 22 个确定性脚本（从 strategy_wiki 快照拷贝）
-│   └── run-role.sh        # 新增：headless 角色派发
-├── .pi/extensions/        # pi 扩展（状态注入 + slash 命令）
-└── docs/                  # 迁移说明
+│   └── run-role.sh        # headless 角色派发（备用路径）
+└── .pi/                   # pi 项目配置
+    ├── extensions/        # 扩展：状态注入 + slash 命令
+    ├── agents/            # 角色定义（pi-subagents 发现 + run-role.sh 共用）
+    ├── settings.json      # 项目包声明（@gotgenes/pi-subagents）
+    └── npm/               # 项目包存储（不入库，pi install 可重装）
 ```
 
 ## 校准结果（2026-11-20，pi 1.5.2 实测）
@@ -86,4 +88,4 @@ pi-llmwiki/
 1. **日常运行**：shell rc 加 alias 清掉 Claude Code 的 ANTHROPIC_* 变量（见快速开始第 2 步），然后交互体验 `/wiki-status` `/lint` `/finish-cycle`
 2. **灌第一个源**：拿一篇新文章跑通 ingest → finish-cycle → commit 全流程
 3. **内容迁移**：决定 strategy_wiki 1124 页怎么搬（全量/选择性）
-4. **可选增强**：`pi install @gotgenes/pi-subagents`（隔离并行子代理）、`pi mcp` 接 basic-memory、成本护栏（budget-guard 扩展 + New-API 额度）
+4. **可选增强**：pi-subagents + basic-memory 已装；剩成本护栏（budget-guard 扩展 + New-API 额度）

@@ -52,7 +52,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `wiki/health/` | lint 健康报告（不计入页数） | 脚本 |
 | `wiki/notes/` | 外部写入的低置信度工作笔记 | 外部写入者 |
 | `log.md` | Append-only 活动时间线 | 脚本 |
-| `agents/` | 角色提示词（compiler/qa/converter/batch-compiler/coordinator） | coordinator |
+| `.pi/agents/` | 角色定义（pi-subagents frontmatter + 系统提示；run-role.sh 共用） | coordinator |
 | `templates/页面格式.md` | 页面格式模板唯一权威来源 | compiler/qa 写页面前必读 |
 | `.pi/extensions/` | pi 扩展（会话状态注入 / slash 命令） | coordinator |
 | `scripts/` | 确定性脚本（index/log/lint/status） | 脚本，agent 永不手工替代 |
@@ -127,10 +127,10 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `batch-compiler` | 批量编译 | 处理外部文件夹/vault |
 | `converter` | 格式转换 | EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游） |
 
-角色提示词在 `agents/<role>.md`。派发方式（二选一）：
+角色定义在 `.pi/agents/<role>.md`（frontmatter 声明描述/工具/prompt_mode，正文即系统提示）。派发方式：
 
-- **A（推荐）**：社区扩展 `@gotgenes/pi-subagents`——Claude Code 风格子代理，隔离会话、并行执行（生态实证见 strategy_wiki 的 [[loop-engineering实践]] 源页）
-- **B（零依赖）**：`scripts/run-role.sh <role> "<任务>"`——headless pi + 角色提示词拼接，串行
+- **A（主路径，已安装）**：`@gotgenes/pi-subagents` 扩展——LLM 用 `subagent` 工具派发（`subagent_type` 即文件名），隔离会话、并行（默认并发 4）、支持后台与中途 steering
+- **B（headless 备用）**：`scripts/run-role.sh <role> "<任务>"`——非交互 pi + `--append-system-prompt`（自动剥离 frontmatter、清理 ANTHROPIC_* 环境变量），串行
 
 你（主 agent / coordinator）负责：
 - 理解用户的意图，路由到合适的角色

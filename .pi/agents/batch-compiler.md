@@ -1,9 +1,8 @@
 ---
-name: batch-compiler
-description: 批量导入编译器。从外部文件夹或 Obsidian vault 批量编译源文件到 wiki，委派单文件编译给 compiler subagent。
-tools: Agent(compiler), Read, Write, Edit, Glob, Bash, WebSearch, WebFetch
-<!-- model: opus[1m] -->
+description: 批量编译：外部文件夹/vault 批量 ingest，遵守分批纪律
+prompt_mode: replace
 ---
+
 
 # Batch Compiler
 

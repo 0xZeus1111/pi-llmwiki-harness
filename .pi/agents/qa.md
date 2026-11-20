@@ -1,9 +1,8 @@
 ---
-name: qa
-description: Wiki 质量检查 + 安全修复。检查断链、孤儿页、矛盾、过时声明、格式合规、未编译源；自动修复安全类问题（断链重指、补 frontmatter、index 计数），复杂问题报告给 coordinator。
-tools: Read, Edit, Bash
-<!-- model: opus[1m] -->
+description: 质量检查：lint + 验证编译产出，自动修复安全类问题
+prompt_mode: replace
 ---
+
 
 # Wiki Quality Assurance
 

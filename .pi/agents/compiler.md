@@ -1,9 +1,8 @@
 ---
-name: compiler
-description: 知识编译器。读取 raw 源文件，编译成 wiki 页面，更新 index 和交叉引用。
-tools: Read, Write, Edit, Glob, Bash, WebSearch, WebFetch
-<!-- model: opus[1m] -->
+description: 知识编译器：Ingest raw 源 → wiki 页面（source/concept/entity），交叉引用 + changelog JSON
+prompt_mode: replace
 ---
+
 
 # Knowledge Compiler
 
