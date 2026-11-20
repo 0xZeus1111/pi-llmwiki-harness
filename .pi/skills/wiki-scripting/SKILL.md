@@ -7,6 +7,18 @@ description: LLM Wiki 确定性脚本速查手册。跑编译收尾、查页面�
 
 原则：index/log 只由脚本维护，任何人不手工 Edit；页面计数以 `wiki-status.py` 为机器口径，任何人不得自实现扫描。
 
+## pi 原生工具（优先入口）
+
+五个核心操作已注册为 LLM 原生工具（`.pi/extensions/wiki-tools.ts`），优先用工具；下表脚本为权威回退：
+
+| 工具 | 等价脚本 |
+|---|---|
+| `wiki_status` | `wiki-status.py` |
+| `wiki_lookup <slug>` | `wiki-registry.py lookup` |
+| `wiki_query <keywords>` | `wiki-registry.py query` |
+| `wiki_lint` | `wiki-lint.py` |
+| `wiki_finish_cycle [flags]` | `finish-cycle.py [--lint --shrink]` |
+
 ## 状态与检索
 
 | 命令 | 用途 |

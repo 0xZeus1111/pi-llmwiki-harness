@@ -83,7 +83,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 当用户提问时：
 
-1. 用 `python3 scripts/wiki-registry.py query "<关键词>"` 定位相关页（**禁止全文 Read wiki/index.md**，见 Token 纪律）
+1. 用 `wiki_query` 工具定位相关页（**禁止全文 Read wiki/index.md**，见 Token 纪律；回退：`python3 scripts/wiki-registry.py query "<关键词>"`）
 2. 读取相关 wiki 页
 3. 合成带引用的答案
 4. **关键**：如果答案有持久价值（比较分析、新发现的连接、综合视角），主动建议 filed back 到 `wiki/synthesis/` 作为新永久页
@@ -171,9 +171,9 @@ coordinator 收尾流程：compiler 写完页面 + changelog JSON → 跑 `pytho
 
 wiki 会持续增长，agent 的每个动作都在消耗 token。以下规则**不可违反**：
 
-1. **任何人禁止全文 `Read wiki/index.md`**——计数用 `wiki-status.py --json`，行查找用 `wiki-registry.py lookup`，概要用 `sed -n '1,17p'`
-2. **收尾只用一条命令**：`python3 scripts/finish-cycle.py --lint --shrink`。`qa` 仅在脚本报**新增 ERROR**（非存量 warning）或有语义疑问时按需派发
-3. **compiler/qa 禁止全文 Read 已有 wiki 页**——需要哪节 `sed` 读哪节；更新页面前先 `wiki-registry.py lookup` 拿 frontmatter
+1. **任何人禁止全文 `Read wiki/index.md`**——计数用 `wiki_status` 工具，单页元数据用 `wiki_lookup` 工具，概要用 `sed -n '1,17p'`（工具不可用时回退：`wiki-status.py --json` / `wiki-registry.py lookup`）
+2. **收尾只调一次 `wiki_finish_cycle` 工具**（回退：`python3 scripts/finish-cycle.py --lint --shrink`）。`qa` 仅在脚本报**新增 ERROR**（非存量 warning）或有语义疑问时按需派发
+3. **compiler/qa 禁止全文 Read 已有 wiki 页**——需要哪节 `sed` 读哪节；更新页面前先 `wiki_lookup` 工具拿 frontmatter
 4. **coordinator 路由/批量阶段禁止读 raw 全文**——`head -30` + `wc -l` 判意图即可；全文读取只发生在 compiler 编译阶段
 5. 每次操作后自检：本回合是否读了超大文件、是否重复验证了脚本已给出的结论
 
@@ -270,5 +270,6 @@ bash scripts/export-public.sh
 
 - `[[wikilinks]]`：Obsidian 兼容的内部链接
 - 内置 7 工具：read / bash / edit / write / grep / find / ls（pi 内核）
+- **wiki 原生工具**（`.pi/extensions/wiki-tools.ts`，LLM 主调的结构化入口）：`wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——bash + python3 脚本为权威回退
 - 本地文件读写：直接操作 wiki 内文件
 - Git：版本控制 wiki 的演化
