@@ -62,7 +62,7 @@ mkdir -p raw/books raw/books/assets
 pandoc "$FILE" -t markdown --wrap=none --extract-media=raw/books/assets -o "raw/books/{书名}_raw.md"
 ```
 
-后处理（用 Edit / python 清理脚本）：
+后处理（用 edit / python 清理脚本）：
 - 移除 pandoc 属性：`{.class}`、`[]{#id}`、`::: div`
 - 移除翻译插件残留（`.immersive-translate-*`、`.notranslate`）
 - 图片路径改为相对路径

@@ -28,9 +28,9 @@ python3 scripts/wiki-lint.py --json
 - `issues`: list — 所有问题条目（每个有 type/severity/page/detail/fixable）
 - `warnings`: list — 警告条目
 
-**耗时基准**：脚本全量扫 700+ 页只要 ~1 秒。lint 的耗时几乎全在你的语义复核——所以**复核要按需取信息，不要全文 Read**。
+**耗时基准**：脚本全量扫 700+ 页只要 ~1 秒。lint 的耗时几乎全在你的语义复核——所以**复核要按需取信息，不要全文 read**。
 
-### 高效读取（替代全文 Read，token/耗时关键约束）
+### 高效读取（替代全文 read，token/耗时关键约束）
 
 - 验证某页存在 / 拿 frontmatter：`python3 scripts/wiki-registry.py lookup <slug>` 或 `ls wiki/concepts/<slug>.md`
 - 复核矛盾标注：`sed -n '/⚠️\|矛盾/,+3p' wiki/concepts/<slug>.md`（只读标注行附近）
@@ -40,7 +40,7 @@ python3 scripts/wiki-lint.py --json
 
 ### 判定「编译 vs 搬运」（预筛先行，不要全文对比）
 
-协作者若要求判定源页是「真编译」还是「论证链搬运」，**先跑机械信号**，不全文 Read 对比：
+协作者若要求判定源页是「真编译」还是「论证链搬运」，**先跑机械信号**，不全文 read 对比：
 
 ```bash
 python3 scripts/check-source-density.py --source-page wiki/sources/X.md --raw raw/X.md
@@ -49,7 +49,7 @@ python3 scripts/check-source-density.py --source-page wiki/sources/X.md --raw ra
 输出三个信号：`line_ratio`（行数比，≥1 直接判"未压缩"）、`fence_parity`（代码资产）、`verbatim_ratio`（论证链散文逐字率）。判定规则：
 - 逐字率 <0.6 且行数比 <1 → 判「已编译」，无需进一步全文对比（信号已足够）
 - 逐字率 ≥0.6 → 判「散文近逐字/搬运」，只需抽查论证链 2-3 段确认，不读全文
-- 只有信号判不了（逐字率中等、或涉及矛盾/遗漏判断）才 Read 相关段落
+- 只有信号判不了（逐字率中等、或涉及矛盾/遗漏判断）才 read 相关段落
 
 这样一次 12 页的判定从 3 个全文对比 agent（~500K tokens）降到 1 个信号预筛 agent。
 

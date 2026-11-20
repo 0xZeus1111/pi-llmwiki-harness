@@ -1,6 +1,8 @@
-# pi-llmwiki — LLM Wiki 知识编译器（pi 运行时）
+# pi-llmwiki — pi 原生的 LLM 知识编译 wiki
 
-Claude Code 版知识库（`~/Downloads/strategy_wiki`）的处理流程迁移到 **pi（earendil-works/pi）** 的框架。本目录是**框架骨架**：schema、脚本、扩展、角色派发全部就位，wiki 内容暂为空——灌内容或迁移 strategy_wiki 的 1124 页是下一步决策。
+以 **pi（earendil-works/pi）为唯一运行时**的知识编译框架：`raw/` = 源代码，agent = 编译器，`wiki/` = 编译产物，lint = 测试，query = 运行时。三层架构与全部流程纪律定义在 `AGENTS.md`（pi 自动加载进系统提示）。
+
+> v1 是 Claude Code 版（`~/Downloads/strategy_wiki`，1124 页仍在那边运行）；本目录是同一套流程的 pi 原生重构。
 
 ## 快速开始
 
@@ -15,29 +17,24 @@ npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 #    alias pi='env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL pi'
 #    （run-role.sh 已内置清理）
 
-# 3. 在本目录启动（首次会询问是否信任项目本地扩展；headless 场景用 pi -a）
+# 3. 在本目录启动（首次会询问是否信任项目本地资源；headless 场景用 pi -a）
 cd ~/Downloads/pi-llmwiki && pi
 ```
 
-pi 会自动加载 `AGENTS.md` 进系统提示；`.pi/extensions/` 下的扩展按 `~/.pi/agent/` 或项目 `.pi/` 约定发现。
+## pi 原生资源清单
 
-## 迁移映射（Claude Code → pi）
-
-| Claude Code 机制 | 本目录实现 | 状态 |
-|------|------|------|
-| `CLAUDE.md` schema（270 行） | `AGENTS.md`（pi 自动加载） | ✅ 全量迁移，流程语义不变 |
-| `.claude/agents/*.md`（5 个 subagent） | `.pi/agents/*.md` 角色定义（pi-subagents 发现）+ `scripts/run-role.sh` headless 备用 | ✅ 已迁移并实测 |
-| subagent 隔离会话/并行 | `@gotgenes/pi-subagents` 已装（`subagent` 工具派发，并行+后台+steering） | ✅ 已安装 |
-| SessionStart hook（wiki 状态注入） | `.pi/extensions/session-context.ts`（`before_agent_start` 事件） | ✅ 已校准（sections diff 注入，实测事件触发） |
-| UserPromptSubmit hook（探索节制） | AGENTS.md 静态内容（pi 自动加载进系统提示） | ✅ 已定案，不逐轮注入 |
-| Stop hook（QA 检查） | `agent_end` 事件 / 手动 `finish-cycle` | ⬜ 未实现 |
-| `scripts/` 22 个确定性脚本 | 原样拷贝（含 `__pycache__` 清理） | ✅ 已核实无硬编码路径 |
-| `.claude/templates/页面格式.md` | `templates/页面格式.md`（原样） | ✅ |
-| MCP：basic-memory（跨项目记忆） | 全局 MCP（`~/.pi/agent/mcp.json`，uvx stdio，codemode 暴露 12 个 bm_* 工具） | ✅ 已连接实测 |
-| MCP：codegraph（代码索引） | 不适用（本目录无代码库） | — |
-| 内置权限系统 | pi 无弹窗；`tool_call` 钩子策略扩展 | ❌ TODO（见 AGENTS.md 安全节） |
-| 成本护栏 | spending-guard（内置）+ `pi-budget-guard`/`pi-turn-limit`（扩展）+ New-API 网关硬限额 | ⬜ 配置期决定 |
-| `/skill:*`（basic-memory/codegraph skills） | pi 技能系统遵循 Agent Skills 标准 | ⬜ 按需重建 |
+| 资源 | 位置 | 作用 |
+|---|---|---|
+| Schema | `AGENTS.md` | 三层架构、Ingest/Query/Lint 流程、changelog 契约、Token 纪律、探索节制（自动加载） |
+| 状态注入扩展 | `.pi/extensions/session-context.ts` | 每轮 agent 循环前把 wiki 状态写进 system prompt 的 sections（diff 补丁，保缓存） |
+| 命令扩展 | `.pi/extensions/wiki-ops.ts` | `/wiki-status` `/wiki-registry` `/lint` `/finish-cycle` |
+| 角色定义 | `.pi/agents/*.md` | compiler / qa / converter / batch-compiler / coordinator（frontmatter + 系统提示） |
+| 子代理 | `npm:@gotgenes/pi-subagents`（项目包） | `subagent` 工具派发：隔离会话、并行（并发 4）、后台执行、steering |
+| 提示模板 | `.pi/prompts/*.md` | `/ingest` `/query` `/batch` `/convert`——核心操作一键入口 |
+| 技能 | `.pi/skills/wiki-scripting/` | 22 个确定性脚本速查手册（按需加载，不占常驻上下文） |
+| MCP | 全局 `~/.pi/agent/mcp.json` | basic-memory（12 个 `bm_*` 工具，跨项目记忆） |
+| 页面模板 | `templates/页面格式.md` | wiki 页面格式唯一权威来源 |
+| 确定性脚本 | `scripts/`（22 个） | index/log 确定性维护 + lint/status/changelog 门禁（与 strategy_wiki 双轨快照） |
 
 ## 目录结构
 
@@ -52,18 +49,19 @@ pi-llmwiki/
 │   ├── health/            # lint 报告（不计页数）
 │   └── .changelog/        # compiler changelog JSON（apply-changelog 消费）
 ├── templates/页面格式.md   # 页面格式唯一权威来源
-├── scripts/               # 22 个确定性脚本（从 strategy_wiki 快照拷贝）
-│   └── run-role.sh        # headless 角色派发（备用路径）
+├── scripts/               # 22 个确定性脚本 + run-role.sh（headless 派发备用）
 └── .pi/                   # pi 项目配置
     ├── extensions/        # 扩展：状态注入 + slash 命令
     ├── agents/            # 角色定义（pi-subagents 发现 + run-role.sh 共用）
+    ├── prompts/           # /ingest /query /batch /convert 提示模板
+    ├── skills/            # wiki-scripting 脚本速查（按需加载）
     ├── settings.json      # 项目包声明（@gotgenes/pi-subagents）
     └── npm/               # 项目包存储（不入库，pi install 可重装）
 ```
 
-## 校准结果（2026-11-20，pi 1.5.2 实测）
+## 校准结果（pi 1.5.2 实测）
 
-权威依据 = 本机安装包内官方文档（`docs/extensions.md`）+ 探针扩展实测。原 5 项待验证全部落定：
+权威依据 = 本机安装包内官方文档（`docs/extensions.md`）+ 探针扩展实测：
 
 | 待验证项 | 结果 | 证据 |
 |---|---|---|
@@ -72,20 +70,20 @@ pi-llmwiki/
 | before_agent_start 注入 | ✅ 原地改 `event.systemPromptOptions.sections`（Pi 对各节 diff、只补丁变更节，保缓存）；返回 `systemPrompt` 是整段替换 = 缓存 miss，不采用 | 探针实测 `sections=true` |
 | 非交互调用 | ✅ `pi -p` + `--no-session`；角色提示词走 `--append-system-prompt`（保留 pi 工具指引） | `run-role.sh` 已按此更新 |
 | AGENTS.md 加载 | ✅ 自动加载进系统提示 | 探针 `contextFiles` 实测列出本仓库 AGENTS.md |
-| MCP | ➕ 新发现：1.5.2 已内置 MCP 支持（`pi mcp`）——basic-memory 可作为 MCP server 接入 | `pi --help` |
-| 端到端 | ✅ 扩展注入 + AGENTS.md + 角色派发全链实测：模型答出 wiki-status 节页数（0，正确）；compiler 角色正确自述职责 | `pi -a -p` + `run-role.sh` 实测 |
+| MCP | ✅ 1.5.2 内置 MCP（`pi mcp`）；basic-memory 已连接（uvx 冷启动需预热一次） | `pi mcp list`：12 个 bm_* 工具 |
+| 端到端 | ✅ 扩展注入 + AGENTS.md + 角色派发全链实测：模型答出 wiki-status 节页数（0，正确）；compiler 角色正确自述职责；subagent 类型全部可见 | `pi -a -p` + `run-role.sh` 实测 |
 
-**模型配置（已解决）**：`~/.pi/agent/settings.json` 设 `defaultModel: cc-switch-packy-code/deepseek-v4-flash`（PackyCode 网关，anthropic-messages 协议）。坑：shell 里 Claude Code 的 `ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` 优先级高于 models.json 的 apiKey → 401；跑 pi 前清掉这三个变量（`env -u` 或 rc alias），`run-role.sh` 已内置清理。
+**模型配置**：`~/.pi/agent/settings.json` 设 `defaultModel: cc-switch-packy-code/deepseek-v4-flash`（PackyCode 网关，anthropic-messages 协议）。坑：shell 里 Claude Code 的 `ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` 优先级高于 models.json 的 apiKey → 401；跑 pi 前清掉这三个变量（`env -u` 或 rc alias），`run-role.sh` 已内置清理。
 
-## 与 strategy_wiki 的关系（双轨期约定）
+## 与 strategy_wiki 的关系（双轨期）
 
-- `scripts/` 与 `templates/` 是**快照拷贝**——两边各自演化，改动需人工同步（长期可考虑 git subtree / 单一仓库共享脚本目录）
-- strategy_wiki 有一批未 commit 的 pi 两篇 ingest（index/log/概念页），迁移动手前那边应先落 commit
-- 内容迁移（1124 页 + raw 全量）是独立决策：方案可以是 git clone 历史、直接拷目录、或按主题选择性搬运——待定
+- `scripts/` 与 `templates/` 是**快照拷贝**——两边各自演化，改动需人工同步（长期可考虑 git subtree / 共享仓库）
+- strategy_wiki 有一批未 commit 的 pi 两篇 ingest，迁移动手前那边应先落 commit
+- 内容迁移（1124 页 + raw 全量）是独立决策：git clone 历史 / 直接拷目录 / 按主题选择性搬运——待定
 
-## 下一步选项
+## 下一步
 
-1. **日常运行**：shell rc 加 alias 清掉 Claude Code 的 ANTHROPIC_* 变量（见快速开始第 2 步），然后交互体验 `/wiki-status` `/lint` `/finish-cycle`
-2. **灌第一个源**：拿一篇新文章跑通 ingest → finish-cycle → commit 全流程
+1. **日常运行**：shell rc 加 alias 清 ANTHROPIC_* 变量（见快速开始第 2 步），交互体验 `/ingest` `/query` `/wiki-status` `/finish-cycle`
+2. **灌第一个源**：拿一篇新文章跑通 `/ingest` → finish-cycle → commit 全流程
 3. **内容迁移**：决定 strategy_wiki 1124 页怎么搬（全量/选择性）
-4. **可选增强**：pi-subagents + basic-memory 已装；剩成本护栏（budget-guard 扩展 + New-API 额度）
+4. **可选增强**：成本护栏（`pi-budget-guard` 扩展 + New-API 额度）

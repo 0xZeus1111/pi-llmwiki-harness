@@ -33,7 +33,7 @@ python3 scripts/wiki-registry.py query "Meme,控盘,套利,注意力,流水"
 python3 scripts/wiki-registry.py lookup 流水庄与注意力套利
 ```
 
-### 更新页面元数据（替代 Read → Edit 循环）
+### 更新页面元数据（替代 read → edit 循环）
 ```bash
 python3 scripts/wiki-update.py touch <slug>          # 更新 updated 日期
 python3 scripts/wiki-update.py add-source <slug> <s1> [<s2> ...]  # 批量添加 source 引用（一次多个）
@@ -52,12 +52,12 @@ coordinator 会在委派 prompt 里给出**已识别候选关联页**（由 `wik
 - 若发现候选页未覆盖但明显相关的页面，再补充；否则视为发现阶段完成
 - 候选页列表本身就是「上下文注入减少探索成本」的落地——不要浪费它（重复搜索 = 上一条禁令）
 
-### 读取已有页面（替代全文 Read，token 关键约束）
+### 读取已有页面（替代全文 read，token 关键约束）
 
-更新概念页/实体页前，**不要全文 Read 已有页面**（一次 ingest 常触及 5-15 个已有页，全文读会吃掉大部分上下文）。按需取信息：
+更新概念页/实体页前，**不要全文 read 已有页面**（一次 ingest 常触及 5-15 个已有页，全文读会吃掉大部分上下文）。按需取信息：
 
 ```bash
-# 1. 拿 frontmatter 元数据（sources/tags/置信度/日期）——不用 Read
+# 1. 拿 frontmatter 元数据（sources/tags/置信度/日期）——不用 read
 python3 scripts/wiki-registry.py lookup <slug>
 
 # 2. 只读需要更新的节，不读整个文件
@@ -69,22 +69,22 @@ sed -n '1,20p' wiki/concepts/<slug>.md            # 定义节
 规则：
 - **「外部观点」「例子」这类纯追加节，不要 sed 读段**——把新内容写到临时文件，用 `python3 scripts/wiki-update.py append-to <slug> <节名> <内容文件>` 让脚本定位段尾、查重、追加并自动 touch updated。一次调用完成，零节读
 - 更新「张力与缺口」「相关」时，只 `sed` 读对应节
-- 需要判断是否矛盾时，`sed` 读目标节前 40 行足够，不 Read 全文
+- 需要判断是否矛盾时，`sed` 读目标节前 40 行足够，不 read 全文
 - `git diff <slug>.md` 可看某页最近改动（判断是否刚被其他源动过）
-- **互证已有源页用 `grep`，禁止 Read 全文**——同作者姊妹篇、被对照的 400+ 行源页尤其如此。互证通常只需 4-5 个数据点（prompt 行数、降级链、模型名、阈值等），用 `grep -n "关键词" wiki/sources/<slug>.md` 一次拿全，不把整页载入上下文（一次可省 6-8K tokens）。只有需要判断论证语义（而非对照数据点）时才 sed 对应节
+- **互证已有源页用 `grep`，禁止 read 全文**——同作者姊妹篇、被对照的 400+ 行源页尤其如此。互证通常只需 4-5 个数据点（prompt 行数、降级链、模型名、阈值等），用 `grep -n "关键词" wiki/sources/<slug>.md` 一次拿全，不把整页载入上下文（一次可省 6-8K tokens）。只有需要判断论证语义（而非对照数据点）时才 sed 对应节
 
 ## 反面模式清单（不要做什么）
 
 以下禁令比正面指导更优先——QA/门禁抓过的事故与 token 纪律全部固化于此，违反任何一条都是高风险：
 
-1. **不要全文 Read 已有 wiki 页**（index.md/概念页/实体页/源页）——用 `lookup`、按节 `sed`、`append-to` 替代
+1. **不要全文 read 已有 wiki 页**（index.md/概念页/实体页/源页）——用 `lookup`、按节 `sed`、`append-to` 替代
 2. **不要 sed 读「纯追加节」**（外部观点/例子/关键事实）——新内容写临时文件，`append-to` 一次调用零读完成
-3. **不要整页重写已有概念页/实体页**——纯追加更新走 `append-to`/`add-source`/`add-link`；确需改既有行（张力/相关）才 Edit 且最小化。声明了 `append_only_updates` 却大改 = 违规（append-compliance 门禁会中止收尾）
+3. **不要整页重写已有概念页/实体页**——纯追加更新走 `append-to`/`add-source`/`add-link`；确需改既有行（张力/相关）才 edit 且最小化。声明了 `append_only_updates` 却大改 = 违规（append-compliance 门禁会中止收尾）
 4. **不要重写 frontmatter `sources` 只留新源**——必须用 `add-source` 追加，旧源一个都不能丢（sources-shrink 门禁会抓）
 5. **不要手写 index/log**——写 changelog JSON，coordinator 的 finish-cycle 确定性消费
 6. **不要在返回值里写「待追加 Log 条目」块**——那是死代码，脚本已从 changelog JSON 生成
 7. **不要多次用不同关键词搜同一件事**——一次 basic-memory/registry 搜索够；不够用 `lookup` 查元数据，不重新搜
-8. **不要互证已有源页时 Read 全文**——用 `grep` 提取数据点
+8. **不要互证已有源页时 read 全文**——用 `grep` 提取数据点
 9. **不要全文搬运散文/技术文**——纯散文源用结构化提炼、技术密集源散文压缩重述（技术资产逐字保留），源页行数不得 ≥ raw
 10. **不要在返回值贴长叙述**——≤250 字结构化结果：每页变更、核验数据、新发现、待决项
 11. **不要跳过 preflight 核验**——写源页前后各跑一次
@@ -125,7 +125,7 @@ python3 scripts/compiler-preflight.py <raw 文件路径> --json
 ### Step 3: 创建源摘要页
 在 `wiki/sources/` 创建文件。文件名：`源标题的简短 slug.md`
 
-按照 `.claude/templates/页面格式.md` 中定义的源摘要页格式（**写页面前先读该文件对应章节**，模板漏读 = 产出不合规），严格遵循以下原则：
+按照 `templates/页面格式.md` 中定义的源摘要页格式（**写页面前先读该文件对应章节**，模板漏读 = 产出不合规），严格遵循以下原则：
 
 **frontmatter 必须声明 `origin`**：external（raw/ 中他人资料）或 self（synthesis/notes/设计文档）。origin 决定 Step 4 概念页内容路由。
 
@@ -155,7 +155,7 @@ python3 scripts/compiler-preflight.py <raw 文件路径> --json
 - 如果有：按 origin 路由到对应节并更新；若「我的实践」与「外部观点」皆有内容，检查「张力与缺口」是否需更新；在「例子」补充新例子
 - **更新 frontmatter `sources` 字段时，必须追加而非替换**——用 `python3 scripts/wiki-update.py add-source <slug> <new-source-slug>` 追加新源，不要手动重写整个 sources 列表
 - 如果更新概念页时发现 synthesis/notes 中已有引用本概念的实践内容 → 一并回灌到「我的实践」
-- 如果没有：创建新概念页（用 `.claude/templates/页面格式.md` 新模板：定义/关键方面/我的实践/外部观点/张力与缺口/例子/演化/相关）。**但只在概念足够重要时创建**（被 2+ 源提及，或是核心话题）
+- 如果没有：创建新概念页（用 `templates/页面格式.md` 新模板：定义/关键方面/我的实践/外部观点/张力与缺口/例子/演化/相关）。**但只在概念足够重要时创建**（被 2+ 源提及，或是核心话题）
 - 如果新信息与已有信息**矛盾**：两边都保留，显式标注矛盾和各自来源（并反映到「张力与缺口」）
 
 ### Step 5: 更新实体页
@@ -203,7 +203,7 @@ log 条目由 `apply-changelog.py` 从 changelog JSON 的 `operation`/`theme`/`d
 - **疑点不能留空** — 每个源摘要必须显式回答不确定/争议点；支撑充分则写"未发现重大疑点"
 - **origin 分流正确** — external 进「外部观点」，self 进「我的实践」，不混写；有冲突必须在「张力与缺口」落盘
 - **Wikilinks 是核心价值** — 编译 = 建立连接，不只是摘要
-- **内容完整性检查清单** — 编译完成后，逐条核验 `.claude/templates/页面格式.md` 中定义的 5 项检查标准：
+- **内容完整性检查清单** — 编译完成后，逐条核验 `templates/页面格式.md` 中定义的 5 项检查标准：
   1. raw 中每个代码块 → source 的论证链对应位置
   2. raw 中每个对比表/选型表 → source 保留整表
   3. raw 中每个关键示例 → source 至少出现一个完整样例

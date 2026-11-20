@@ -6,7 +6,7 @@
 
 核心隐喻：`raw/` = 源代码，你 = 编译器，`wiki/` = 编译产物，lint = 测试，query = 运行时。
 
-本目录由 **pi（earendil-works/pi）** 驱动：pi 自动加载本 `AGENTS.md` 进系统提示。前身是 Claude Code 版（`~/Downloads/strategy_wiki`），迁移映射见 `README.md`。
+本目录由 **pi（earendil-works/pi）** 驱动：pi 自动加载本 `AGENTS.md` 进系统提示。核心操作的一键入口：`/ingest` `/query` `/batch` `/convert`（提示模板）；脚本细节按需查 `/skill:wiki-scripting`。
 
 ## 三层架构
 

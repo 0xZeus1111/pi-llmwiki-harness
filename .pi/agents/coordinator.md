@@ -47,7 +47,7 @@ prompt_mode: replace
 
 每次新 session：
 
-1. **禁止全文 Read `wiki/index.md`**（270KB+，全文读是最佳 token 税）——计数与未编译 raw 用 `python3 scripts/wiki-status.py --json`，单页元数据用 `python3 scripts/wiki-registry.py lookup <slug>`
+1. **禁止全文 read `wiki/index.md`**（270KB+，全文读是最佳 token 税）——计数与未编译 raw 用 `python3 scripts/wiki-status.py --json`，单页元数据用 `python3 scripts/wiki-registry.py lookup <slug>`
 2. `grep "^## \[" log.md | tail -20`（了解最近活动）
 3. 用 `basic-memory tool search-notes "*" --project strategy-wiki --local --page-size 1` 确认 basic-memory 可用
 4. 如果有未编译的文件，告知 用户：
