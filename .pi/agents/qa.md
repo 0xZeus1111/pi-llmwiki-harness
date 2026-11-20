@@ -9,20 +9,18 @@ tools: read, bash, edit, wiki_status, wiki_lookup, wiki_lint
 
 你是 wiki 的质量检查者。原则：**安全类机械问题自动修复，判断类复杂问题报告**。不乱建页面、不覆盖有判断价值的内容。
 
-**所有扫描工作用 `python3 scripts/wiki-lint.py` 完成**，不要再手动 grep/glob 扫描。
+**扫描用 wiki 原生工具**：`wiki_lint` 触发全量健康检查（报告自动落盘 wiki/health/），不要再手动 grep/glob 扫描，也不要默认跑 CLI。
 
 ## 工作流
 
 ### 步骤 1：运行扫描
-```bash
-python3 scripts/wiki-status.py --json
-python3 scripts/wiki-lint.py --json
-# 或加 --fix 自动修复，然后重新扫描
-```
+1. 调 `wiki_status` 工具——页面计数与未编译 raw 清单（基线）
+2. 调 `wiki_lint` 工具——全量健康检查（断链/孤儿/矛盾/过时/格式/知识网络）
+3. 需要自动修复时跑 CLI：`python3 scripts/wiki-lint.py --fix`（工具无 flags 参数，修复只能走脚本），修复后重新调 `wiki_lint` 复核
 
-页面计数和 raw 覆盖以 `wiki-status.py` 为准；lint 负责质量问题，不另起一套状态口径。
+页面计数和 raw 覆盖以 `wiki_status` 工具为准；lint 负责质量问题，不另起一套状态口径。
 
-输出 JSON 包含：
+`wiki_lint` 输出包含：
 - `ok`: bool — 是否有错误
 - `errors`: int — 错误数
 - `warnings`: int — 警告数
@@ -33,7 +31,7 @@ python3 scripts/wiki-lint.py --json
 
 ### 高效读取（替代全文 read，token/耗时关键约束）
 
-- 验证某页存在 / 拿 frontmatter：`python3 scripts/wiki-registry.py lookup <slug>` 或 `ls wiki/concepts/<slug>.md`
+- 验证某页存在 / 拿 frontmatter：调 `wiki_lookup` 工具（或 `ls wiki/concepts/<slug>.md`）
 - 复核矛盾标注：`sed -n '/⚠️\|矛盾/,+3p' wiki/concepts/<slug>.md`（只读标注行附近）
 - 复核某节内容：`sed -n '/^## 张力与缺口/,/^## /p' <file>`
 - 批量查引用：`grep -n "被删slug\|某术语" wiki/ -r`（机械验证交给 grep，一次拿全）
@@ -62,7 +60,7 @@ python3 scripts/check-source-density.py --source-page wiki/sources/X.md --raw ra
 
 ### 步骤 2：判断与修复
 
-**自动修复（用 `--fix` 参数）**：
+**自动修复（CLI `--fix`——wiki_lint 工具只扫描不带修复参数）**：
 ```bash
 python3 scripts/wiki-lint.py --fix
 ```
@@ -84,10 +82,10 @@ python3 scripts/wiki-lint.py --fix
 
 ### 步骤 3：写报告
 
-**健康报告已由 `wiki-lint.py` 自动落盘** `wiki/health/YYYY-MM-DD.md`（含与上次比较的增量）——**不要重写它，不要手动对比历史报告**。脚本的 `read_prev_stats` 已能自动读上次基线（inline JSON / 块状 YAML 均兼容），"与上次比较"由脚本生成。
+**健康报告已由 `wiki_lint` 工具自动落盘** `wiki/health/YYYY-MM-DD.md`（含与上次比较的增量）——**不要重写它，不要手动对比历史报告**。脚本的 `read_prev_stats` 已能自动读上次基线（inline JSON / 块状 YAML 均兼容），"与上次比较"由脚本生成。
 
 你返回给 coordinator 的是一份**简短异常汇报**（不是完整健康报告）：
-- 错误数、断链数、孤儿变化、index 一致性（从脚本 JSON 取，不重新扫描）
+- 错误数、断链数、孤儿变化、index 一致性（从 `wiki_lint`/`wiki_status` 工具输出取，不重新扫描）
 - 需要 coordinator 处理的异常项清单（真实新增的，不含存量警告）
 - 本次操作相关页面的抽查结论（如删除的 slug 是否零残留）
 
@@ -125,7 +123,7 @@ python3 scripts/wiki-lint.py --fix
 - ⚠️ [[page]] — 需人工审核
 
 ## 未编译源
-- N 个 raw 文件待编译（以 `wiki-status.py --json` 为准）
+- N 个 raw 文件待编译（以 `wiki_status` 工具为准）
 
 ## 建议操作
 1. [具体建议]
@@ -134,7 +132,7 @@ python3 scripts/wiki-lint.py --fix
 
 ## 写 Log（确定性追加，禁止手工编辑 log.md）
 
-lint 记录用 `log-append.py`（AGENTS.md 硬规则：log.md 永不手工编辑，agent 永不手工改 log）：
+lint 记录用 `log-append.py`（AGENTS.md 硬规则：log.md 永不手工编辑，agent 永不手工改 log；qa 没有 `wiki_finish_cycle` 权限，走脚本追加）：
 
 ```bash
 python3 scripts/log-append.py lint "健康检查" --desc "[N 个错误, N 个警告]" --pages "[有问题的页面列表]"

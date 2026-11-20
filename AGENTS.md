@@ -194,11 +194,11 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 ## Batch Ingest（批量编译）
 
-用户要求批量导入外部文件夹/vault 时，委派 `batch-compiler` subagent（执行细节见 `.pi/agents/batch-compiler.md`）。coordinator 把关三个契约：
+用户要求批量导入外部文件夹/vault 时，委派 `batch-compiler` subagent（执行细节见 `.pi/agents/batch-compiler.md`）。**batch-compiler 不自委派 compiler**（pi-subagents 递归护栏对子代理强制移除 `subagent` 工具）：它负责扫描、筛选、复制进 raw/、分批分组，把每批编译清单（文件列表 + 同组上下文 + 重点指示）交回 coordinator，**由 coordinator 逐个委派 `compiler`**（可并行）。coordinator 把关三个契约：
 
 - **分批与合并**：>15 个文件分 10-15 个/批；同一作者/系列或共享 ≥5 页的多个源合并为单 compiler 任务（上限 2-3 源/pass）
 - **格式管道**：`.md`/`.txt` 直编译；`.pdf` 走 `pdf2md.sh` 预览 → `converter` 修复；`.epub`/`.docx` 先经 `converter` 转 md 入 `raw/books/`；图片用 vision 描述
-- **确认与收尾**：处理范围先经用户确认；每 5 个文件一次进度更新；批后一次 Lint，提醒 commit
+- **确认与收尾**：处理范围先经用户确认；batch-compiler 每准备完一批清单给一次进度更新；批后 batch-compiler 用 `wiki_lint` 自检，coordinator 跑 finish-cycle 收尾，提醒 commit
 
 ## 角色系统（pi 无内置 subagent，经扩展或 headless 派发实现）
 
@@ -206,7 +206,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 |-------|------|---------|
 | `compiler` | 知识编译器 | Ingest raw → wiki |
 | `qa` | 质量检查 | Lint + 验证编译产出 |
-| `batch-compiler` | 批量编译 | 处理外部文件夹/vault |
+| `batch-compiler` | 批量编译准备（扫描/分组/raw 入库；编译委派回流 coordinator） | 外部文件夹/vault 批量导入 |
 | `converter` | 格式转换 | EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游） |
 
 角色定义在 `.pi/agents/<role>.md`（frontmatter 声明描述/工具/prompt_mode，正文即系统提示）。派发方式：

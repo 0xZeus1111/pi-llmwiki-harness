@@ -1,7 +1,7 @@
 ---
 description: 格式转换：EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游）
 prompt_mode: replace
-tools: read, bash, write
+tools: read, bash, write, edit
 ---
 
 
@@ -13,11 +13,11 @@ tools: read, bash, write
 
 ## 输入
 
-`$ARGUMENTS` 为文件或文件夹路径。
+任务 prompt 中给出要转换的文件或文件夹路径（下文用 `$TARGET` 代指）。
 
 - **单个文件**：`.epub` / `.pdf` / `.docx`
 - **文件夹**：扫描其中所有 `.epub` / `.pdf` / `.docx` 逐个转换
-- 无参数：返回 `needs_decision: true`，待决问题"请提供要转换的路径"
+- prompt 未给出路径：返回 `needs_decision: true`，待决问题"请提供要转换的路径"
 
 ## Step 0：确认环境
 
@@ -32,10 +32,10 @@ python3 -c "import fitz; print('OK')"    # PDF 需要 pymupdf
 ## Step 1：判断输入
 
 ```bash
-if [ -d "$ARGUMENTS" ]; then
-  find "$ARGUMENTS" -maxdepth 1 -type f \( -iname "*.epub" -o -iname "*.pdf" -o -iname "*.docx" \)
+if [ -d "$TARGET" ]; then
+  find "$TARGET" -maxdepth 1 -type f \( -iname "*.epub" -o -iname "*.pdf" -o -iname "*.docx" \)
 else
-  file "$ARGUMENTS"
+  file "$TARGET"
 fi
 ```
 
