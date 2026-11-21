@@ -153,7 +153,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 4. **关键**：如果答案有持久价值（比较分析、新发现的连接、综合视角），主动建议 filed back 到 `wiki/synthesis/` 作为新永久页
 5. 写 log
 
-**Query-as-contribution 是核心循环**——每次好的提问都应该让 wiki 更丰富。涉及历史背景、项目经验、排错记录的问题，先用 basic-memory MCP（`bm_search`）检索历史笔记再合成。
+**Query-as-contribution 是核心循环**——每次好的提问都应该让 wiki 更丰富。涉及历史背景、项目经验、排错记录的问题，先用 basic-memory（`bm_search`）检索历史笔记再合成。
 
 ### 操作 3: Lint（健康检查）
 
@@ -353,6 +353,6 @@ bash scripts/export-public.sh
 - `[[wikilinks]]`：Obsidian 兼容的内部链接
 - 内置 7 工具：read / bash / edit / write / grep / find / ls（pi 内核）
 - **wiki 原生工具**（`.pi/extensions/wiki-tools.ts`，LLM 主调的结构化入口）：`wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——bash + python3 脚本为权威回退
-- basic-memory MCP（`bm_*` 工具，全局 `~/.pi/agent/mcp.json`）：跨项目历史记忆；仅在需要历史背景/项目经验或持久化新发现时使用，不与 wiki 检索混用
+- basic-memory 原生工具（`bm_*`，全局扩展 `~/.pi/agent/extensions/basic-memory.ts`）：跨项目历史记忆；仅在需要历史背景/项目经验或持久化新发现时使用，不与 wiki 检索混用
 - 本地文件读写：直接操作 wiki 内文件
 - Git：版本控制 wiki 的演化
