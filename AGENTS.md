@@ -154,7 +154,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 1. 用 `wiki_query` 工具定位相关页（**禁止全文 Read wiki/index.md**，见 Token 纪律；回退：`python3 scripts/wiki-registry.py query "<关键词>"`）
 1b. **语义检索复用 basic-memory**：关键词召回不稳时（换词问法/跨主题联想/找张力页）用 `bm_search(mode=semantic)`——bm 项目 `pi-llmwiki` 直接索引 `wiki/` 全目录（本地向量 embeddings，finish-cycle 自动增量同步），不自建第二套向量索引
-1c. **域内问题先查 scope 视图**：问题明确属于某域（量化MEV/钱包密码学/TapeOut/AI战略/内容管线/职业创业）时，先看 `wiki/index-scopes/<域>.md` 收窄候选（T2a，scope-don't-filter 原则），再读页；金标回归题集 `eval/` 每批后跑
+1c. **域内问题先查 scope 视图**：问题明确属于某域（量化MEV/技术面试后端/钱包密码学/TapeOut/AI战略/内容管线/创业管理心法）时，先看 `wiki/index-scopes/<域>.md` 收窄候选（T2a，scope-don't-filter 原则；词表在 scripts/scope-index.py DOMAINS 可调，顺序即归域优先级），再读页；金标回归题集 `eval/` 每批后跑
 2. 读取相关 wiki 页
 3. 合成带引用的答案
 4. **关键**：如果答案有持久价值（比较分析、新发现的连接、综合视角），主动建议 filed back 到 `wiki/synthesis/` 作为新永久页

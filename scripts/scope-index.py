@@ -29,7 +29,9 @@ OUT_DIR = ROOT / "wiki" / "index-scopes"
 DOMAINS: dict[str, list[str]] = {
     "量化与链上MEV": ["onchain-mev", "MEV", "量化交易", "套利", "三明治攻击", "资金费率",
                       "永续合约", "做市", "风控", "回测", "CEX", "DEX", "AMM", "DeFi",
-                      "Uniswap", "预测市场"],
+                      "Uniswap", "预测市场", "harness", "工程效能"],
+    "技术面试与后端": ["面试", "求职", "金融科技工程", "钱包后端", "MySQL", "Redis",
+                       "Kafka", "分布式", "系统设计", "高并发"],
     "钱包与密码学": ["钱包", "MPC", "MPC钱包", "嵌入式钱包", "无私钥", "passkey", "TEE",
                      "secp256k1", "门限签名", "WebAuthn", "火币", "交易所安全"],
     "TapeOut与链上计算": ["TapeOut", "网表协议", "BEP-652", "LATCH", "REF", "链上计算",
@@ -39,8 +41,8 @@ DOMAINS: dict[str, list[str]] = {
                       "认知表现", "AI编程"],
     "内容与写作管线": ["公众号", "公众号文章", "写作", "声纹卡", "内容管线", "科普",
                        "内化输出", "待发布"],
-    "职业与创业": ["创业", "面试", "求职", "Lazycat", "团队", "管理", "harness",
-                   "工程效能", "金融科技工程"],
+    "创业与管理心法": ["创业", "团队", "管理", "销售", "招聘", "职场", "Lazycat",
+                       "lazycat", "廖桐浪", "心境", "心法"],
 }
 
 TYPE_ORDER = ["concept", "source", "entity", "synthesis", "note", "project", "decision"]
