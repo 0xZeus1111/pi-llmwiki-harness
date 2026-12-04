@@ -12,7 +12,7 @@
 信号：用户提到 raw/ 中的文件、甩进来新文章/论文、说"帮我编译这个"
 动作（候选页预注入——省 compiler 发现阶段探索轮次）：
 1. `head -30` + `wc -l` 判意图；从 frontmatter 读 tags
-2. 跑 `python3 scripts/wiki-registry.py query "<tags/关键词>"` 预取候选关联页（取前 5-8 个最相关）
+2. 跑 `python3 scripts/wiki-registry.py query "<tags/关键词>"` 预取关键词候选，再用 `bm_search(mode=semantic)` 补语义近邻（换词问法/同主题不同叫法），混合去重取前 8-12 个
 3. 委派给 `compiler` subagent。传递：文件路径 + 重点指示 + 候选关联页列表（注明：已识别候选页供交叉引用参考，请用 `wiki_lookup` 核实相关性，不要在发现阶段重复搜索相同关键词）
 
 **1b. Convert（格式转换入库）**
@@ -35,6 +35,10 @@
 信号：用户给外部路径，说"把这些编译进来"
 动作：委派给 `batch-compiler` subagent。传递：路径 + 过滤条件。
 
+**4b. Consolidate（消化回灌 / sleep-time pass）**
+信号：用户说"消化/回灌/清欠账/孤岛处理/填「我的实践」"；或 batch 大量入库后 lint 孤岛页/占位节显著增长
+动作：从最新 `wiki/health/` 报告取孤岛页清单，**批次范围先经用户确认**（每批 ≤10 页），委派 `consolidator` subagent（流程见 `.pi/agents/consolidator.md`，当前启用 SWS 孤岛回灌；REM/连接/Compaction 只出报告清单，清单转用户裁决）。完成后照常用 `finish-cycle.py` 收尾。
+
 **5. Curation（策展对话）**
 信号：用户想讨论 wiki 的方向、删减、重组
 动作：自己处理。用 `wiki-status.py --json` + `wiki-registry.py` 了解全貌，读相关具体页面，与用户对话（index 不全文读）。
@@ -50,8 +54,8 @@
 ### 编译完成后
 
 compiler subagent 返回结果后：
-1. **跑一条命令收尾：`python3 scripts/finish-cycle.py --lint --shrink`**（check-append-compliance → apply-changelog → wiki-status → check-sources-shrink → wiki-lint）
-2. 脚本报出**新增 ERROR** 或你有具体语义疑问时，才派 `qa`；存量 warning 属既有基线，不逐一处理
+1. **跑一条命令收尾：`python3 scripts/finish-cycle.py --lint --shrink`**（check-append-compliance → apply-changelog → wiki-status → check-sources-shrink → wiki-lint → bm reindex）
+2. 脚本报出**新增 ERROR**（对照 `wiki/health/.baseline.json` 降噪基线，存量不再逐条处理）或你有具体语义疑问时，才派 `qa`；存量 warning 属既有基线，不逐一处理
 3. 简要告诉用户编译了什么、触及了哪些页面
 4. 问：这个发现有没有改变你对某个主题的理解？有没有想深入的方向？
 
@@ -141,13 +145,15 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
    - 添加 `[[wikilinks]]` 交叉引用
 5. **返回变更清单**：列出新增/修改/删除的页面、建议的 index 条目和 log 条目；**同时写一份 changelog JSON 到 `wiki/.changelog/<slug>.json`**（契约见下方「确定性脚本」节），供 coordinator 用 `scripts/apply-changelog.py` 确定性落 index/log
 
-一个源文件通常触及 **5-15 个已有 wiki 页**。不要只创建源摘要就停——交叉引用和综合更新才是核心价值。
+一个源文件通常触及 **5-15 个已有 wiki 页**。不要只创建源摘要就停——交叉引用和综合更新才是核心价值。对已有概念/实体页的确定性改动（touch/add-source/add-link/append-to）经 changelog `operations` 声明、收尾串行重放（契约见 skill），并行批次不直接抢写同一页。
 
 ### 操作 2: Query（查询 + 知识复利）
 
 当用户提问时：
 
 1. 用 `wiki_query` 工具定位相关页（**禁止全文 Read wiki/index.md**，见 Token 纪律；回退：`python3 scripts/wiki-registry.py query "<关键词>"`）
+1b. **语义检索复用 basic-memory**：关键词召回不稳时（换词问法/跨主题联想/找张力页）用 `bm_search(mode=semantic)`——bm 项目 `pi-llmwiki` 直接索引 `wiki/` 全目录（本地向量 embeddings，finish-cycle 自动增量同步），不自建第二套向量索引
+1c. **域内问题先查 scope 视图**：问题明确属于某域（量化MEV/钱包密码学/TapeOut/AI战略/内容管线/职业创业）时，先看 `wiki/index-scopes/<域>.md` 收窄候选（T2a，scope-don't-filter 原则），再读页；金标回归题集 `eval/` 每批后跑
 2. 读取相关 wiki 页
 3. 合成带引用的答案
 4. **关键**：如果答案有持久价值（比较分析、新发现的连接、综合视角），主动建议 filed back 到 `wiki/synthesis/` 作为新永久页
@@ -163,7 +169,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 2. **孤儿检查**：有没有页面零入站链接
 3. **矛盾检查**：只把 `<!-- CONTRADICTION -->`、`⚠️ 矛盾声明`、`⚠️ 冲突` 或独立的「矛盾/冲突」章节列为人工审核项；治理张力、工程权衡和正文提及不算事实矛盾
 4. **过时检查**：优先检查有 `review_after` 的页面；没有该字段时不因固定天数机械判旧
-5. **覆盖检查**：raw/ 中有没有未编译的源文件；PDF 与已入库同名 Markdown 只计一次
+5. **覆盖检查**：raw/ 中有没有未编译的源文件——口径唯一复用 `scripts/wiki-status.py` 的 `uncompiled()`（lint 已改为 import，不再各自扫描）；PDF 与已入库同名 Markdown 只计一次
 6. **格式检查**：所有 wiki 页是否符合本文件的格式约定
 7. **知识网络检查**：单源概念（脆弱）、概念页模板迁移状态、单向链接、候选概念（术语节聚合）、slug 同名冲突
 8. 报告问题并建议修复，健康报告落盘 `wiki/health/` 并与上次比较
@@ -207,6 +213,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `compiler` | 知识编译器 | Ingest raw → wiki |
 | `qa` | 质量检查 | Lint + 验证编译产出 |
 | `batch-compiler` | 批量编译准备（扫描/分组/raw 入库；编译委派回流 coordinator） | 外部文件夹/vault 批量导入 |
+| `consolidator` | 消化回灌：孤岛页方法主张 → 概念页「我的实践」（SWS 已启用；其余三阶段只报告不落盘） | 无新源但 wiki 有消化欠账（孤岛页/占位节/孤链） |
 | `converter` | 格式转换 | EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游） |
 
 角色定义在 `.pi/agents/<role>.md`（frontmatter 声明描述/工具/prompt_mode，正文即系统提示）。派发方式：
@@ -225,27 +232,12 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 | 脚本 | 职责 |
 |------|------|
-| `python3 scripts/finish-cycle.py --lint --shrink` | **一条命令收尾**：check-append-compliance → apply-changelog --all → wiki-status → check-sources-shrink → wiki-lint（index/log 落表） |
+| `python3 scripts/finish-cycle.py --lint --shrink` | **一条命令收尾**：check-append-compliance → apply-changelog --all → wiki-status → check-sources-shrink → wiki-lint（index/log 落表）→ bm reindex（wiki/ 语义索引增量，失败不阻断） |
+| `python3 scripts/wiki-lint.py --update-baseline` | 降噪基线：把当前全部问题标为已复核存量（`wiki/health/.baseline.json`）；此后报告/JSON 只把 🆕 新增计为待处理。修完一批问题后跑一次 |
 | `python3 scripts/apply-changelog.py` | 消费 changelog JSON → 逐个 index-add-source + log-append → 归档 processed/（一般不单独跑，走 finish-cycle） |
 | `python3 scripts/log-append.py` | 带时间戳确定性追加 log 条目（agent 永不手工改 log） |
 
-其余脚本（`index-add-source`/`check-append-compliance`/`wiki-status` 等）与命令速查见 skill `.pi/skills/wiki-scripting/SKILL.md`——**index/log 永不手工 Edit**。
-
-**compiler changelog JSON 契约**（每次 ingest 末尾写入 `wiki/.changelog/<slug>.json`）：
-
-```json
-{
-  "operation": "ingest",
-  "theme": "编译某系列两篇",
-  "description": "一句话描述",
-  "when": "2026-11-20 15:31",
-  "added_sources": ["slug1", "slug2"],
-  "added_concepts": [{"slug": "概念名", "summary": "一句话", "confidence": "low", "source_count": 1}],
-  "added_entities": [{"slug": "实体名", "type": "tool", "summary": "一句话"}],
-  "modified_pages": ["concept-a", "entity-b"],
-  "append_only_updates": ["concept-a"]
-}
-```
+其余脚本（`index-add-source`/`check-append-compliance`/`wiki-status` 等）、**changelog JSON 完整 schema**、页面更新/按节读取命令——契约细节统一见 skill `.pi/skills/wiki-scripting/SKILL.md`（脚本/工具契约唯一权威；角色文件只引命令名不复述参数，改动同步其 `contracts_synced` 日期）。**index/log 永不手工 Edit。**
 
 coordinator 收尾流程：compiler 写完页面 + changelog JSON → 跑 `python3 scripts/finish-cycle.py --lint --shrink` 一条命令——内部依次：check-append-compliance（违规即中止）→ apply-changelog 消费 pending changelog → wiki-status 刷新计数 → check-sources-shrink --working 校验概念/实体页 sources 未被错误替换 → wiki-lint 落盘健康报告。**只有脚本报出新增 ERROR 或有具体语义疑问时才派 `qa`**；存量 warning 属既有基线。脚本只做确定性搬运，策展判断仍在 coordinator。
 
@@ -352,7 +344,7 @@ bash scripts/export-public.sh
 
 - `[[wikilinks]]`：Obsidian 兼容的内部链接
 - 内置 7 工具：read / bash / edit / write / grep / find / ls（pi 内核）
-- **wiki 原生工具**（`.pi/extensions/wiki-tools.ts`，LLM 主调的结构化入口）：`wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——bash + python3 脚本为权威回退
+- **wiki 原生工具**（`.pi/extensions/wiki-tools.ts`，LLM 主调的结构化入口）：`wiki_status` / `wiki_lookup` / `wiki_query` / `wiki_lint` / `wiki_finish_cycle`——bash + python3 脚本为权威回退。语义检索不另建工具：用 `bm_search(mode=semantic)`（bm 已索引 wiki/ 全目录）
 - basic-memory 原生工具（`bm_*`，全局扩展 `~/.pi/agent/extensions/basic-memory.ts`）：跨项目历史记忆；仅在需要历史背景/项目经验或持久化新发现时使用，不与 wiki 检索混用
 - 本地文件读写：直接操作 wiki 内文件
 - Git：版本控制 wiki 的演化

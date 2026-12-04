@@ -1,11 +1,24 @@
 ---
 name: wiki-scripting
-description: LLM Wiki 确定性脚本速查手册。跑编译收尾、查页面元数据、健康检查、changelog 契约细节、PDF 预览、公开导出时查阅——避免试错拼命令。凡能由文件推导的信息不让 agent 手工搬运。
+description: LLM Wiki 确定性脚本/工具契约唯一权威。跑编译收尾、页面更新、元数据检索、健康检查、changelog 契约、PDF 预览、公开导出时查阅——避免试错拼命令。凡能由文件推导的信息不让 agent 手工搬运。
 ---
 
-# wiki-scripting：确定性脚本速查
+# wiki-scripting：确定性脚本契约（唯一权威）
 
-原则：index/log 只由脚本维护，任何人不手工 Edit；页面计数以 `wiki-status.py` 为机器口径，任何人不得自实现扫描。
+> **分层权威**：`AGENTS.md` = 意图路由与硬纪律；`templates/页面格式.md` = 页面格式；**本文件 = 脚本/工具命令契约**。角色定义（.pi/agents/*.md）只引命令名不复述参数；发现矛盾以脚本实际行为为准并回报 coordinator 修文档。命令改动只改这里，同步改角色文件的 `contracts_synced` 日期。
+> contracts_synced: 2026-12-04（+ draft 门槛 status 字段机检 + 消化队列自动触发 consolidation-queue，收尾链新增 3c）
+
+## 核心判断（1 行）
+
+**凡能由文件推导的信息，不让 agent 手工搬运。** index/log 由脚本落表、页面计数以脚本为唯一口径——你只负责知道调哪个命令，不自己实现、不手工替代。
+
+## 禁区（先读，防错）
+
+- ❌ 禁止手工 Edit `wiki/index.md` / `log.md`——index 行与 log 条目由脚本确定性落表（历史上手工 Edit 曾吞掉相邻条目）
+- ❌ 禁止自实现页面扫描逻辑——计数与未编译源清单以 `python3 scripts/wiki-status.py --json` 为唯一机器口径
+- ❌ 禁止全文 read `wiki/index.md`——计数用 `wiki_status`，单页元数据用 `wiki_lookup`，概要用 `sed -n '1,17p'`
+- ❌ changelog 声明 `append_only_updates` 却大改（删行 > 3）= finish-cycle 中止——改过「张力与缺口」「相关」既有行的页面不得声明纯追加
+- ❌ 编译收尾只调一次 `wiki_finish_cycle`（或 finish-cycle.py），不单独手拼各步骤
 
 ## pi 原生工具（优先入口）
 
@@ -26,6 +39,8 @@ description: LLM Wiki 确定性脚本速查手册。跑编译收尾、查页面�
 | `python3 scripts/wiki-status.py` | 页面计数 + 未编译 raw（人读）；`--json` 机器口径 |
 | `python3 scripts/wiki-registry.py lookup <slug>` | 单页元数据（frontmatter / wikilinks / summary） |
 | `python3 scripts/wiki-registry.py query "<关键词>"` | 按标签/关键词检索相关页（Query 定位第一步） |
+| `python3 scripts/wiki-registry.py lookup <slug1> <slug2> ...` | 批量拿多页元数据（输出 JSON 数组）——**不要逐个调 wiki_lookup 工具**；frontmatter `aliases` 旧名可命中 |
+| `basic-memory grep "<kw>" --semantic --project pi-llmwiki --page-size 15` | 语义近邻回退（subagent 无 bm_* 工具时的通道；实测可用；旧项目名 strategy-wiki 已不存在） |
 | `sed -n '1,17p' wiki/index.md` | 只读概要段（**禁止全文 read index.md**） |
 | `grep "^## \[" log.md \| tail -10` | 最近活动 |
 
@@ -33,16 +48,73 @@ description: LLM Wiki 确定性脚本速查手册。跑编译收尾、查页面�
 
 | 命令 | 用途 |
 |---|---|
-| `python3 scripts/finish-cycle.py --lint --shrink` | 全包收尾：check-append-compliance → apply-changelog --all → wiki-status → check-sources-shrink → wiki-lint |
+| `python3 scripts/finish-cycle.py --lint --shrink` | 全包收尾：check-append-compliance → apply-changelog --all → wiki-status → registry build → scope-index（T2a 域内视图，非阻断）→ check-sources-shrink → wiki-lint → claims-check（含 T1 时间判据，非阻断）→ consolidation-queue（--lint 时，非阻断：孤儿/占位超阈值→落盘待消化清单）→ run-eval（金标回归，非阻断：MISS 提示复核）→ bm reindex |
+| `python3 scripts/wiki-lint.py --update-baseline` | 把当前全部问题写入 `wiki/health/.baseline.json` 标为已复核存量；之后报告只计 🆕 新增（修完一批跑一次） |
+| `basic-memory status` / `bm_search(mode=semantic)` | wiki/ 全目录已被 bm 项目索引，语义检索直接复用 bm，不自建第二套向量索引。注：首次 reindex 会给缺 permalink 的页补 `permalink:`（一次性 frontmatter 回填，批量 git 改动属正常），之后只动增量页；收尾后及时 commit 可避免 append-compliance 误判 |
 | `python3 scripts/apply-changelog.py` | 单独消费 pending changelog（一般不单独跑，走 finish-cycle） |
 | `python3 scripts/check-append-compliance.py` | 校验声明的纯追加页相对 HEAD 只增不改（删行 > 3 = 整页重写信号，违规中止收尾） |
 
-### changelog 契约要点
+### changelog 契约（完整 schema，compiler 每次 ingest 末尾写 `wiki/.changelog/<slug>.json`）
 
-- 路径 `wiki/.changelog/<slug>.json`；apply-changelog 消费后归档到 `processed/`
+```json
+{
+  "operation": "ingest",
+  "theme": "编译某系列两篇",
+  "description": "一句话描述",
+  "when": "2026-11-20 15:31",
+  "added_sources": ["slug1", "slug2"],
+  "added_concepts": [{"slug": "概念名", "summary": "一句话", "confidence": "low", "source_count": 1}],
+  "added_entities": [{"slug": "实体名", "type": "tool", "summary": "一句话"}],
+  "modified_pages": ["concept-a", "entity-b"],
+  "added_syntheses": [{"slug": "综合页名", "summary": "一句话结论"}],
+  "claims": [{"claim": "带方向性的核心主张", "type": "causal|comparative|numeric|attribution", "evidence": {"file": "raw/xxx.md 或 wiki/...", "lines": "12-18", "quote": "原文片段"}, "page": "可选，默认首个 added_source"}],
+  "operations": [
+    {"op": "add-source", "page": "concepts/X", "sources": ["s1"], "force": false},
+    {"op": "append-to", "page": "concepts/X", "section": "外部观点", "file": "wiki/.changelog/payloads/<slug>/01.md"},
+    {"op": "add-link", "page": "concepts/X", "target": "Y", "comment": "可选"},
+    {"op": "touch", "page": "concepts/X"}
+  ],
+  "append_only_updates": ["concept-a"]
+}
+```
+
+要点：
+
+- 路径 `wiki/.changelog/<slug>.json`；apply-changelog 消费后归档到 `processed/`（`payloads/<slug>/` 随迁）
+- `operations` 数组：**对已有页的确定性更新不直接执行，声明后由 apply-changelog 在收尾时串行重放**（复用 wiki-update.py 四原语，幂等，重跑安全）。四个 op 名与参数同「页面更新命令」节；失败即中止该 changelog 且不归档（修复后重跑幂等）。op 触及的页自动进 log 涉及页面，**无需重复写进 modified_pages**；重放只增不改，天然满足纯追加语义、**不必**再声明进 `append_only_updates`（同一页若另有直接 edit，那条声明照旧）
+- `claims` 数组：compiler Step 3「反述自校」的产出（方向性主张：因果/比较/数值/归属）；apply-changelog 落盘到 `wiki/.claims/<slug>.jsonl`（追加式，带 `_ts`），由 claims-check.py 机检（已落地 2026-12-04，finish-cycle 非阻断步骤）——编译时不写 = 该源永远没有可机检的主张登记
+- `claims[].evidence` 证据锚：`file`（raw 或 wiki 页路径）+ `lines`（行区间，供一键跳查）+ `quote`（≤80 字原文片段，apply 时空白归一比对，寻不回报 claims-warn 软失败不阻断）。旧式字符串仍兼容但会被提醒
+- `added_syntheses`：新增 synthesis 页注册 index Synthesis 表（行格式 `| [[slug]] | summary | 日期 |`）；query 后 filed back 的 changelog 也用此字段
 - `append_only_updates` 数组：声明为**纯追加**的已有页——只经 `append-to` / `add-source` / `add-link` 追加
 - 改了「张力与缺口」「相关」**既有行**的页面不得声明纯追加
 - 声明了却大改 = finish-cycle 中止；处置：修页面补 append，或从声明中撤掉该 slug
+
+## 页面更新命令（wiki-update.py 四原语；共享页更新首选 changelog `operations` 声明）
+
+```bash
+python3 scripts/wiki-update.py touch <slug>                      # 更新 updated 日期
+python3 scripts/wiki-update.py add-source <slug> <s1> [<s2> ...] # 批量追加 source 引用（禁替换；校验 wiki/sources/ 存在，概念/实体名误传直接拒，--force 跳过）
+python3 scripts/wiki-update.py add-link <slug> <target>           # 追加 wikilink
+python3 scripts/wiki-update.py append-to <slug> <节名> <内容文件> # 追加到节尾（查重+自动 touch+自动清节内字面占位句），纯追加节零读完成
+```
+
+直接调用适用于 coordinator 单次串行修复；**subagent 编译/回灌中改已有概念/实体页一律走 `operations` 声明**（收尾串行重放，消除并行抢写）。
+
+## 编译机械预检（compiler Step 0 / 源页写后各跑一次）
+
+```bash
+python3 scripts/compiler-preflight.py <raw路径> --json                              # 盘点硬资产（代码块/表/公式/示例）
+python3 scripts/compiler-preflight.py <raw路径> --source-page <source页> --json    # 对比产出缺口，有缺口必须补齐再继续
+```
+
+## 按节读取模式（token 关键约束）
+
+```bash
+sed -n '/^## 外部观点/,/^## 张力/p' wiki/concepts/<slug>.md   # 只读目标节
+sed -n '1,20p' wiki/concepts/<slug>.md                      # 定义节/头部
+grep -n "关键词" wiki/sources/<slug>.md                       # 数据点互证，禁 read 全文
+python3 scripts/wiki-lint.py --summary                        # 快速状态（含 🆕 新增 vs 基线）
+```
 
 ## 按需工具
 
@@ -55,6 +127,10 @@ description: LLM Wiki 确定性脚本速查手册。跑编译收尾、查页面�
 | `python3 scripts/wiki-relink.py` | 断链重指 |
 | `python3 scripts/remove-source.py` | 下架源及其在 index/log 的派生行 |
 | `bash scripts/export-public.sh` | 导出公开版（剥 `<!-- PRIVATE -->` 段、薪资/股权/本地路径） |
-| `python3 scripts/index-add-source.py` | 从 source 页 frontmatter 推导 index 表行（幂等） |
+| `python3 scripts/index-add-source.py` | 从页 frontmatter 推导 index 表行并注册（幂等；`--section source|notes|concept|project|decision`；project/decision 表节缺失自动建节。apply-changelog 对 operations 触及的 projects//decisions/ 页自动补注册，2026-12-04 注册盲区闭环） |
+| `python3 scripts/backfill-concept-sources.py` | 概念页 sources 空值回填（源页 wikilinks 反推；`--dry-run` 预览，落盘走 add-source） |
 | `python3 scripts/log-append.py` | 带时间戳确定性 append log 条目 |
-| `python3 scripts/wiki-lint.py` | 全量健康检查，报告落盘 `wiki/health/` |
+| `python3 scripts/wiki-lint.py` | 全量健康检查，报告落盘 `wiki/health/`（矛盾检测已遮蔽代码段 mask_code，2026-12-04） |
+| `python3 scripts/claims-check.py [--json --strict]` | .claims 证据锚机检（B 阶段 2026-12-04）：file/lines/quote/page 四项完好性，口径同 apply-changelog；finish-cycle 自动带跑 |
+| `python3 scripts/consolidation-queue.py [--json]` | **消化队列自动触发**（D 触发器，2026-12-04c）：比对最近两份 health 报告 stats，占位 ▲≥10 / 孤儿 ▲≥5 / 孤儿存量≥30 任一超出 → 落盘 `wiki/health/consolidation-queue.md`（source 孤岛优先，首批≤10 页），coordinator 确认范围后直接派 consolidator；finish-cycle --lint 自动带跑，恒不阻断 |
+| draft 门槛（status 字段，2026-12-04c） | 口径见 templates/页面格式.md「全局约定：draft 门槛」：notes/ 缺省 draft，其余缺省 promoted；lint 报 `draft_citation`（编译产物 sources: 含 draft 页）；stats 新增 `orphans`/`draft_pages`/`draft_citations` 三键；promote 动作只能人工做 |

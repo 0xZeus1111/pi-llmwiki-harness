@@ -54,7 +54,26 @@ find "$OUTPUT_DIR" -name "*.md" | while read f; do
     "$f"
 done
 
-# 6. 更新 index 中的页面计数
+# 6. 残留反扫（硬判据）：公开目录里私货标记残留为零才算过，否则整次导出判失败
+#    三类判据：PRIVATE 段落标记 / frontmatter public: false / 本机路径泄漏
+echo "Verifying no private residue..."
+RESIDUE=0
+for pattern in "<!-- PRIVATE -->" "<!-- /PRIVATE -->" "^public: false" "/Users/" "/Volumes/"; do
+  hits=$(grep -rl --include="*.md" -e "$pattern" "$OUTPUT_DIR" 2>/dev/null || true)
+  if [ -n "$hits" ]; then
+    echo "  RESIDUE [$pattern]:"
+    echo "$hits" | sed 's/^/    /'
+    RESIDUE=1
+  fi
+done
+if [ "$RESIDUE" -ne 0 ]; then
+  echo ""
+  echo "=== Export FAILED: private residue found in $OUTPUT_DIR/ ==="
+  exit 1
+fi
+echo "  clean: zero residue"
+
+# 7. 更新 index 中的页面计数
 PUBLIC_SOURCES=$(ls "$OUTPUT_DIR"/sources/*.md 2>/dev/null | wc -l | tr -d ' ')
 PUBLIC_CONCEPTS=$(ls "$OUTPUT_DIR"/concepts/*.md 2>/dev/null | wc -l | tr -d ' ')
 PUBLIC_ENTITIES=$(ls "$OUTPUT_DIR"/entities/*.md 2>/dev/null | wc -l | tr -d ' ')

@@ -72,6 +72,7 @@ export default function (pi: ExtensionAPI) {
     promptSnippet: "按关键词检索 wiki 相关页",
     promptGuidelines: [
       "回答 wiki 内容相关问题前，先用 wiki_query 定位候选页，而不是猜文件名或全文读 index。",
+      "关键词召回不稳（换词问法/跨主题联想）时改用 bm_search(mode=semantic)——bm 项目已索引 wiki/ 全目录，不自建向量索引。",
     ],
     parameters: Type.Object({
       keywords: Type.String({
@@ -87,14 +88,20 @@ export default function (pi: ExtensionAPI) {
     name: "wiki_lint",
     label: "Wiki Lint",
     description:
-      "全量健康检查：断链/孤儿/矛盾/过时/格式/知识网络。报告落盘 wiki/health/。",
-    promptSnippet: "wiki 健康检查",
+      "全量健康检查：断链/孤儿/矛盾/过时/格式/知识网络。报告区分新增/存量（wiki/health/.baseline.json 降噪基线），落盘 wiki/health/。",
+    promptSnippet: "wiki 健康检查（新增 vs 存量基线）",
     promptGuidelines: [
-      "lint 用 wiki_lint 触发，人工只复核脚本报出的新增 ERROR（存量 warning 是既有基线）。",
+      "lint 用 wiki_lint 触发，人工只复核报出的新增问题（存量已入基线）；修完一批后跑 --update-baseline 重刷基线。",
+      "断链预防：页面改名必须在新页 frontmatter 加 aliases: 旧名（见 templates/页面格式.md）。",
     ],
-    parameters: Type.Object({}),
-    async execute() {
-      return text(run("scripts/wiki-lint.py"));
+    parameters: Type.Object({
+      flags: Type.Optional(
+        Type.String({ description: "附加 flag：'--update-baseline'（标存量降噪）/ '--summary'（快速概要）/ '--fix'" })
+      ),
+    }),
+    async execute(_toolCallId, params) {
+      const extra = (params.flags ?? "").trim().split(/\s+/).filter(Boolean);
+      return text(run("scripts/wiki-lint.py", extra));
     },
   });
 
@@ -102,7 +109,7 @@ export default function (pi: ExtensionAPI) {
     name: "wiki_finish_cycle",
     label: "Wiki Finish Cycle",
     description:
-      "编译收尾一条命令：append 合规校验 → 消费 changelog（index/log 落表）→ 状态刷新 → sources-shrink 校验 → lint。compiler 写完页面 + changelog JSON 后必须调用。",
+      "编译收尾一条命令：append 合规校验 → 消费 changelog（index/log 落表）→ 状态刷新 → sources-shrink 校验 → lint（新增/存量）→ bm 语义索引增量。compiler 写完页面 + changelog JSON 后必须调用。",
     promptSnippet: "编译收尾全包（changelog 落表 + lint）",
     promptGuidelines: [
       "任何 ingest/batch 写盘后，收尾只调 wiki_finish_cycle 一次；index.md 与 log.md 永不手工编辑。",

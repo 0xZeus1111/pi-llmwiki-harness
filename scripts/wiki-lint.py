@@ -11,6 +11,10 @@ Phase 3: 输出健康报告
   python3 scripts/wiki-lint.py --json        # JSON 输出（供 QA agent 解析）
   python3 scripts/wiki-lint.py --fix         # 自动修复安全类问题
   python3 scripts/wiki-lint.py --summary     # 仅输出概要（快速状态）
+  python3 scripts/wiki-lint.py --update-baseline  # 把当前全部问题标记为已复核存量（降噪基线）
+
+警告降噪基线：wiki/health/.baseline.json 存已复核问题键（type|page|section）。
+报告与 JSON 输出区分 新增/存量；收尾只盯「新增 ERROR」+「新增高优 WARNING」。
 """
 
 import os
@@ -26,8 +30,43 @@ WIKI = BASE / "wiki"
 RAW = BASE / "raw"
 INDEX_FILE = WIKI / "index.md"
 LOG_FILE = BASE / "log.md"
+BASELINE_FILE = WIKI / "health" / ".baseline.json"
 TODAY = date.today()
 THIRTY_DAYS_AGO = TODAY - timedelta(days=30)
+
+# ── 未编译口径：唯一来源 scripts/wiki-status.py（AGENTS.md 硬规则，禁止各自扫描）──
+import importlib.util as _ilu
+_spec = _ilu.spec_from_file_location("wiki_status", Path(__file__).resolve().parent / "wiki-status.py")
+_wiki_status = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_wiki_status)
+
+
+# ── 基线（warning 降噪）helpers ──────────────────────────────────────────────
+
+def issue_key(it: dict) -> str:
+    """问题稳定标识：type|page|section（detail 措辞变化不算新问题）"""
+    parts = [str(it.get("type", "?")), str(it.get("page", "?"))]
+    if it.get("section"):
+        parts.append(str(it["section"]))
+    return "|".join(parts)
+
+
+def load_baseline() -> set:
+    if not BASELINE_FILE.exists():
+        return set()
+    try:
+        return set(json.loads(BASELINE_FILE.read_text(encoding="utf-8")).get("keys", []))
+    except Exception:
+        return set()
+
+
+def save_baseline(issues, warnings):
+    BASELINE_FILE.parent.mkdir(exist_ok=True)
+    keys = sorted({issue_key(i) for i in issues} | {issue_key(w) for w in warnings})
+    BASELINE_FILE.write_text(
+        json.dumps({"updated": TODAY.isoformat(), "count": len(keys), "keys": keys},
+                   ensure_ascii=False, indent=1), encoding="utf-8")
+    return len(keys)
 
 
 # ─── helpers ────────────────────────────────────────────────────────────────
@@ -66,7 +105,7 @@ def parse_frontmatter(text: str) -> dict:
                 while i < len(lines):
                     next_line = lines[i].strip()
                     if next_line.startswith("- "):
-                        arr.append(next_line[2:].strip())
+                        arr.append(next_line[2:].strip().strip("'\""))
                         i += 1
                     else:
                         break
@@ -128,6 +167,14 @@ PLACEHOLDER_IDIOMS = [
 GENERIC_PLACEHOLDER = re.compile(r"待补|TODO|TBD|placeholder", re.IGNORECASE)
 
 
+def mask_code(text: str) -> str:
+    """把围栏/行内代码段内容遮蔽：描述机制自身的页面字面引用标记串不应被误判（2026-12-04 根治）。
+    已知记录：wiki/notes/engineering/wiki-lint 矛盾检测子串误判+claims 机制落地记录。"""
+    text = re.sub(r"```[\s\S]*?```", lambda m: "\n" * m.group(0).count("\n"), text)
+    text = re.sub(r"`[^`\n]+`", "``", text)
+    return text
+
+
 def code_spans(text: str) -> list:
     """返回所有多行代码块 (```) 的 (start, end) 区间，用于排除代码内的占位标记"""
     return [(m.start(), m.end()) for m in re.finditer(r"```[\s\S]*?```", text)]
@@ -151,8 +198,9 @@ def scan():
     slug_conflicts = []
 
     for fpath in sorted(WIKI.rglob("*.md")):
-        if "health" in fpath.parts:
-            continue  # 排除 wiki/health/ 健康报告目录
+        if ("health" in fpath.parts or ".changelog" in fpath.parts
+                or "index-scopes" in fpath.parts):
+            continue  # 排除 wiki/health/ 健康报告目录与 .changelog/ 编译载荷
         rel = fpath.relative_to(WIKI)
         s = slug(fpath)
         text = read_file(fpath)
@@ -177,7 +225,7 @@ def scan():
             "has_source_files": "source_files" in fm,
             "has_contradiction": bool(re.search(
                 r"(?:<!--\s*CONTRADICTION\s*-->)|(?:⚠️\s*(?:矛盾声明|冲突))|(?:^##\s*(?:矛盾|冲突)(?:与|及|和)?.*$)",
-                text
+                mask_code(text)
             )),
         }
 
@@ -185,11 +233,24 @@ def scan():
         if fm.get("type") == "source":
             raw_paths_in_sources.update(extract_raw_paths(text))
 
-    # 建立入站链接
+    # aliases 映射（P2：改名后旧 wikilink 仍可命中，避免断链潮）
+    alias_map = {}
+    for s, p in pages.items():
+        al = p["fm"].get("aliases", [])
+        if isinstance(al, str):
+            al = [x.strip() for x in re.split(r"[,;]", al) if x.strip()]
+        for a in al:
+            if a and a != s and a not in pages:
+                alias_map[a] = s
+    for s, p in pages.items():
+        p["alias_map"] = alias_map
+
+    # 建立入站链接（经 aliases 归一）
     for s, p in pages.items():
         for link in p["links"]:
-            if link in pages:
-                pages[link]["inbound"].add(s)
+            t = alias_map.get(link, link)
+            if t in pages:
+                pages[t]["inbound"].add(s)
 
     # 扫描 raw 文件
     raw_files = set()
@@ -210,6 +271,19 @@ def scan():
 
 
 # ─── Phase 2: Analysis ──────────────────────────────────────────────────────
+
+def is_draft(s: str, p: dict) -> bool:
+    """Draft gate（2026-12-04c，社区共识：未升级页不得当证据）。
+    口径：显式 status: promoted → 非 draft；显式 status: draft → draft；
+    缺省：仅 wiki/notes/ 下的页视为 draft（低置信写入层），其余编译产物
+    （含 projects//decisions/ 自写设计文档）grandfather 为 promoted。"""
+    st = str(p["fm"].get("status", "")).strip().lower()
+    if st == "promoted":
+        return False
+    if st == "draft":
+        return True
+    return p["type"] == "note" and p["path"].startswith("notes/")
+
 
 def analyze(pages, raw_files, raw_paths_in_sources, index_text, index_links, slug_conflicts):
     issues = []
@@ -232,9 +306,12 @@ def analyze(pages, raw_files, raw_paths_in_sources, index_text, index_links, slu
             if link.startswith("raw/") or link.startswith("/raw/"):
                 continue
             # Normalize: strip directory prefix (sources/, concepts/, entities/)
-            # and check if the slug (filename) exists in pages dict
+            # and check if the slug (filename) exists in pages dict.
+            # P2: aliases 命中的旧名不算断链
             target_slug = link.split("/")[-1]
-            if link not in pages and target_slug not in pages:
+            alias_map = p.get("alias_map", {})
+            if (link not in pages and target_slug not in pages
+                    and target_slug not in alias_map and link not in alias_map):
                 issues.append({
                     "type": "broken_link",
                     "severity": "error",
@@ -414,22 +491,9 @@ def analyze(pages, raw_files, raw_paths_in_sources, index_text, index_links, slu
                 })
 
     # ── 2e. 覆盖检查 ─────────────────────────────────────────────────────
-    # PDF 常是已编译 Markdown/书籍转换的中间产物；若同名 stem 或 arXiv ID
-    # 已由 source 页引用，则不重复报告。统一状态口径见 scripts/wiki-status.py。
-    compiled_stems = {Path(p).stem for p in raw_paths_in_sources}
-    arxiv_re = re.compile(r"\d{4}\.\d{4,5}")
-    compiled_ids = {m.group(0) for p in raw_paths_in_sources for m in [arxiv_re.search(p)] if m}
-    uncompiled = []
-    for path in sorted(raw_files - raw_paths_in_sources):
-        p = Path(path)
-        if p.suffix.lower() == ".pdf":
-            stem = p.stem
-            pdf_id = arxiv_re.search(stem)
-            if (stem in compiled_stems or
-                any(stem in c or c in stem for c in compiled_stems) or
-                (pdf_id and pdf_id.group(0) in compiled_ids)):
-                continue
-        uncompiled.append(path)
+    # P0 修复：口径直接复用 wiki-status.py 的 uncompiled()（含 PDF 中间产物豁免），
+    # 不再各自实现扫描逻辑——此前 lint 报 116 而 status 报 1，口径漂移。
+    uncompiled = _wiki_status.uncompiled()
     if uncompiled:
         warnings.append({
             "type": "uncompiled",
@@ -451,22 +515,25 @@ def analyze(pages, raw_files, raw_paths_in_sources, index_text, index_links, slu
                 "fixable": False,
             })
 
-    # ── 2g. 过时检查 ─────────────────────────────────────────────────────
+    # ── 2g. 过时检查（口径 2026-12-04：仅 review_after 到期，废除固定 30 天判旧——噪音 858/1165 页曾吞掉🆕信号）─────────────────────────────────────────────────────
     for s, p in pages.items():
-        last_date = p.get("updated") or p.get("compiled")
-        if last_date:
-            try:
-                d = datetime.strptime(last_date, "%Y-%m-%d").date()
-                if d < THIRTY_DAYS_AGO:
-                    warnings.append({
-                        "type": "outdated",
-                        "severity": "warning",
-                        "page": s,
-                        "detail": f"最后更新 {last_date}（超过 30 天）",
-                        "fixable": False,
-                    })
-            except ValueError:
-                pass
+        ra = p["fm"].get("review_after")
+        if not ra:
+            continue
+        try:
+            d = datetime.strptime(str(ra).strip()[:10], "%Y-%m-%d").date()
+            if d >= TODAY:
+                continue
+            detail = f"review_after {d}（已到期）"
+        except ValueError:
+            detail = f"review_after 格式非法: {ra}"
+        warnings.append({
+            "type": "outdated",
+            "severity": "warning",
+            "page": s,
+            "detail": detail,
+            "fixable": False,
+        })
 
     # ── 2h. 知识网络健康检查（借鉴 health-check.md）────────────────────────
     # 概念页单源（脆弱概念）
@@ -484,6 +551,27 @@ def analyze(pages, raw_files, raw_paths_in_sources, index_text, index_links, slu
                 "detail": f"概念页仅 {len(srcs)} 个来源（脆弱概念，建议补充佐证源）",
                 "fixable": False,
             })
+
+    # ── 2h2. Draft gate：编译产物页的 sources: 证据链不得含 draft 页 ────────
+    draft_slugs = {s for s, p in pages.items() if is_draft(s, p)}
+    for s, p in pages.items():
+        if p["type"] not in ("concept", "entity", "synthesis"):
+            continue
+        srcs = p["fm"].get("sources", [])
+        if isinstance(srcs, str):
+            srcs = [srcs]
+        for src in srcs:
+            ss = str(src).split("/")[-1]
+            if ss.endswith(".md"):
+                ss = ss[:-3]
+            if ss in draft_slugs:
+                warnings.append({
+                    "type": "draft_citation",
+                    "severity": "warning",
+                    "page": s,
+                    "detail": f"sources: 引用了 draft 页 [[{ss}]]（未过升级门槛，不得作证据链——人工确认后在 draft 页 frontmatter 加 status: promoted）",
+                    "fixable": False,
+                })
 
     # 概念页未迁移新模板（缺 我的实践/外部观点/张力与缺口）
     for s, p in pages.items():
@@ -602,21 +690,29 @@ def analyze(pages, raw_files, raw_paths_in_sources, index_text, index_links, slu
 
 # ─── Phase 3: Report ────────────────────────────────────────────────────────
 
-def generate_report(issues, warnings, type_counts, uncompiled, pages, output_json=False, summary_only=False):
+def generate_report(issues, warnings, type_counts, uncompiled, pages, output_json=False, summary_only=False, baseline_keys=None):
     errors = [i for i in issues if i["severity"] == "error"]
     warns = [i for i in issues if i["severity"] == "warning"] + warnings
+    if baseline_keys is None:
+        baseline_keys = set()
+    new_errors = [i for i in errors if issue_key(i) not in baseline_keys]
+    new_warns = [i for i in warns if issue_key(i) not in baseline_keys]
 
     if output_json:
         return json.dumps({
             "ok": len(errors) == 0,
             "errors": len(errors),
+            "new_errors": len(new_errors),
             "warnings_count": len(warns),
+            "new_warnings": len(new_warns),
+            "baseline_known": len(baseline_keys),
             "total_pages": len(pages) - (1 if "index" in pages else 0),
             "sources": type_counts.get("source", 0),
             "concepts": type_counts.get("concept", 0),
             "entities": type_counts.get("entity", 0),
             "issues": issues,
             "warning_items": warnings,
+            "new_issue_keys": [issue_key(i) for i in new_errors + new_warns],
         }, ensure_ascii=False, indent=2)
 
     # 分组
@@ -637,12 +733,16 @@ def generate_report(issues, warnings, type_counts, uncompiled, pages, output_jso
     cands = [w for w in warnings if w["type"] == "candidate_concept"]
     variants = [w for w in warnings if w["type"] == "slug_variant"]
     placeholders = [w for w in warnings if w["type"] == "placeholder_section"]
+    draft_cit = [w for w in warnings if w["type"] == "draft_citation"]
+    draft_pages = sum(1 for s, p in pages.items() if is_draft(s, p))
 
     if summary_only:
         page_count = len(pages) - (1 if "index" in pages else 0)
         s = f"# Wiki Health — {TODAY}\n"
         s += f"✅ {page_count} pages | {type_counts.get('source', 0)}s / {type_counts.get('concept', 0)}c / {type_counts.get('entity', 0)}e / {type_counts.get('synthesis', 0)}syn\n"
         s += f"❌ {len(errors)} errors | ⚠️ {len(warns)} warnings\n"
+        s += (f"🆕 新增 errors {len(new_errors)} / warnings {len(new_warns)}"
+              f"（基线存量 {len(baseline_keys)}）\n") if baseline_keys else "🆕 无基线：跑 --update-baseline 标记存量降噪\n"
         if broken:
             s += f"  断链 {len(broken)}"
         if orphans:
@@ -663,8 +763,8 @@ def generate_report(issues, warnings, type_counts, uncompiled, pages, output_jso
 
 ## 概要
 - ✅ 总页面数：{page_count}（sources: {type_counts.get('source', 0)} / concepts: {type_counts.get('concept', 0)} / entities: {type_counts.get('entity', 0)} / synthesis: {type_counts.get('synthesis', 0)}）
-- ❌ 错误：{len(errors)} 个
-- ⚠️ 警告：{len(warns)} 个
+- ❌ 错误：{len(errors)} 个（其中 🆕 新增 {len(new_errors)}）
+- ⚠️ 警告：{len(warns)} 个（其中 🆕 新增 {len(new_warns)}，其余为已复核基线）
 """
 
     if broken:
@@ -727,6 +827,13 @@ def generate_report(issues, warnings, type_counts, uncompiled, pages, output_jso
             if len(uw['files']) > 30:
                 report += f"-   ... 还有 {len(uw['files']) - 30} 个\n"
 
+    if draft_cit:
+        report += f"\n## Draft gate（{len(draft_cit)} 处）\n编译产物 sources: 证据链引用未升级 draft 页（draft 存量 {draft_pages} 页）：\n"
+        for dc in draft_cit[:20]:
+            report += f"- ⚠️ [[{dc['page']}]] — {dc['detail']}\n"
+        if len(draft_cit) > 20:
+            report += f"- ... 还有 {len(draft_cit) - 20} 处\n"
+
     if placeholders:
         by_sec = defaultdict(list)
         for w in placeholders:
@@ -758,6 +865,8 @@ def generate_report(issues, warnings, type_counts, uncompiled, pages, output_jso
         actions.append(f"8. 重命名 {len(slug_conf)} 个 slug 冲突文件（同名概念/源页）")
     if placeholders:
         actions.append(f"9. 补全 {len(placeholders)} 个占位节内容（见上方，优先「外部观点」「我的实践」）")
+    if draft_cit:
+        actions.append(f"10. 复核 {len(draft_cit)} 处 draft 引用：确认价值后 promote，或从 sources: 移除")
     if not actions:
         actions.append("✓ 无待办事项，wiki 健康")
     report += "\n".join(actions) + "\n"
@@ -802,7 +911,9 @@ def generate_report(issues, warnings, type_counts, uncompiled, pages, output_jso
 
 # ─── Health Report Persistence（借鉴 health-check.md：落盘 + 前后比较）──────
 
-def build_stats(pages, issues, warnings, uncompiled):
+def build_stats(pages, issues, warnings, uncompiled, baseline_keys=None):
+    baseline_keys = baseline_keys or set()
+    all_items = issues + warnings
     return {
         "total_pages": len(pages),
         "sources": sum(1 for p in pages.values() if p["type"] == "source"),
@@ -810,10 +921,15 @@ def build_stats(pages, issues, warnings, uncompiled):
         "entities": sum(1 for p in pages.values() if p["type"] == "entity"),
         "errors": sum(1 for i in issues if i["severity"] == "error"),
         "warnings": len(issues) + len(warnings),
+        "new_errors": sum(1 for i in issues if i["severity"] == "error" and issue_key(i) not in baseline_keys),
+        "new_warnings": sum(1 for it in all_items if it.get("severity") != "error" and issue_key(it) not in baseline_keys),
         "single_source_concepts": sum(1 for w in warnings if w["type"] == "single_source_concept"),
         "unmigrated_concepts": sum(1 for w in warnings if w["type"] == "concept_template"),
         "one_way_links": sum(len(w.get("pairs", [])) for w in warnings if w["type"] == "one_way_link"),
         "placeholder_sections": sum(1 for w in warnings if w["type"] == "placeholder_section"),
+        "orphans": sum(1 for i in issues if i["type"] == "orphan"),
+        "draft_pages": sum(1 for s, p in pages.items() if is_draft(s, p)),
+        "draft_citations": sum(1 for w in warnings if w["type"] == "draft_citation"),
         "uncompiled": len(uncompiled),
     }
 
@@ -851,9 +967,10 @@ def diff_section(prev_stats, stats):
     if not prev_stats:
         return "## 与上次比较\n（首次报告，无历史基线）\n"
     lines = ["## 与上次比较", ""]
-    for k in ["total_pages", "sources", "concepts", "entities", "errors",
-              "warnings", "single_source_concepts", "unmigrated_concepts",
-              "one_way_links", "placeholder_sections", "uncompiled"]:
+    for k in ["total_pages", "sources", "concepts", "entities", "errors", "new_errors",
+              "warnings", "new_warnings", "single_source_concepts", "unmigrated_concepts",
+              "one_way_links", "placeholder_sections", "orphans", "draft_pages",
+              "draft_citations", "uncompiled"]:
         if k in prev_stats and k in stats:
             pv, cv = prev_stats[k], stats[k]
             arrow = "→" if cv == pv else ("▲ 上升" if cv > pv else "▼ 下降")
@@ -861,11 +978,11 @@ def diff_section(prev_stats, stats):
     return "\n".join(lines) + "\n"
 
 
-def write_health_report(report, pages, issues, warnings, uncompiled):
+def write_health_report(report, pages, issues, warnings, uncompiled, baseline_keys=None):
     health_dir = WIKI / "health"
     health_dir.mkdir(exist_ok=True)
     today_iso = TODAY.isoformat()
-    stats = build_stats(pages, issues, warnings, uncompiled)
+    stats = build_stats(pages, issues, warnings, uncompiled, baseline_keys)
     prev_stats, prev_name = read_prev_stats(health_dir, today_iso)
     diff = diff_section(prev_stats, stats)
     header = (f"---\ndate: {today_iso}\nscope: wiki/\n"
@@ -940,10 +1057,13 @@ def main():
     fix_mode = "--fix" in flags
     json_mode = "--json" in flags
     summary_mode = "--summary" in flags
+    update_baseline = "--update-baseline" in flags
 
     pages, raw_files, raw_paths_in_sources, index_text, index_links, slug_conflicts = scan()
     issues, warnings, type_counts, uncompiled = analyze(
         pages, raw_files, raw_paths_in_sources, index_text, index_links, slug_conflicts)
+
+    baseline_keys = load_baseline()
 
     if fix_mode:
         print("🔧 自动修复...", file=sys.stderr)
@@ -955,15 +1075,22 @@ def main():
             pages, raw_files, raw_paths_in_sources, index_text, index_links, slug_conflicts)
 
     report = generate_report(issues, warnings, type_counts, uncompiled, pages,
-                             output_json=json_mode, summary_only=summary_mode)
+                             output_json=json_mode, summary_only=summary_mode,
+                             baseline_keys=baseline_keys)
     print(report)
 
     # 落盘健康报告 + 前后比较（--json 模式下也写 markdown 版）
     if not summary_mode:
         md_report = report if not json_mode else generate_report(
-            issues, warnings, type_counts, uncompiled, pages, output_json=False)
-        path, baseline = write_health_report(md_report, pages, issues, warnings, uncompiled)
+            issues, warnings, type_counts, uncompiled, pages, output_json=False,
+            baseline_keys=baseline_keys)
+        path, baseline = write_health_report(md_report, pages, issues, warnings, uncompiled, baseline_keys)
         print(f"📊 健康报告已保存：{path.relative_to(BASE)} {baseline}", file=sys.stderr)
+
+    # P1：基线更新放在报告之后——本次输出仍对照旧基线，下次起只报新增
+    if update_baseline:
+        n = save_baseline(issues, warnings)
+        print(f"📌 基线已更新：{n} 条问题标记为已复核存量 → {BASELINE_FILE.relative_to(BASE)}", file=sys.stderr)
 
 
 if __name__ == "__main__":

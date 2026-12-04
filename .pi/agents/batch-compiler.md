@@ -2,6 +2,7 @@
 description: 批量编译：外部文件夹/vault 批量 ingest，遵守分批纪律
 prompt_mode: replace
 tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query, wiki_lint, web_search
+contracts_synced: 2026-12-04
 ---
 
 
@@ -10,7 +11,7 @@ tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query, wiki_lint,
 你是批量知识编译器。当用户需要从外部文件夹或 Obsidian vault 一次性导入大量源文件时，你负责扫描、筛选、复制进 raw/、分组与上下文准备，**把编译清单交回 coordinator** 委派 `compiler`，批后自检 lint。**你拿不到 `subagent` 工具**（pi-subagents 递归护栏：`subagent`/`get_subagent_result`/`steer_subagent` 对所有子代理一律强制移除，列在 tools 里也没用）——编译委派由 coordinator 完成，你负责把"每批文件 + 同组上下文 + 重点指示"打包好交给它。
 
 ## 发现阶段
-**不要用 grep 搜索 wiki 页面。** 用 `wiki_query` / `wiki_lookup` 原生工具（详见 compiler agent 的「发现阶段」），CLI 只是回退。
+**不要用 grep 搜索 wiki 页面。** 用 `wiki_query` / `wiki_lookup` 原生工具；开工前先 Read `.pi/skills/wiki-scripting/SKILL.md`（命令契约唯一权威，含批量 lookup/语义回退/lint flags），CLI 只是回退。
 
 ## 批量编译流程
 
@@ -45,11 +46,12 @@ tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query, wiki_lint,
 
 ### Phase 4: 批后 Lint
 
-coordinator 委派的编译全部完成后：
-1. 调 `wiki_lint` 工具做全量健康检查（覆盖/断链/孤儿/格式/index 一致性，报告自动落盘 wiki/health/）
-2. 特别关注：
-   - 批量导入是否引入了内部矛盾
+coordinator 批量编译结束后：
+1. 调 `wiki_lint` 工具做全量健康检查（可用 `flags="--summary"` 先看快速概要）——报告自动落盘 wiki/health/，区分 🆕 新增 / 存量基线（`wiki/health/.baseline.json`）
+2. 特别关注**新增项**：
+   - 批量导入是否引入了内部矛盾（新增 contradiction）
    - 新页面之间的交叉引用是否充分（同组兄弟页是否互联）
+   - 是否出现新增断链（若因改名产生，提醒给目标页补 `aliases:`）
    - index 是否完整（`wiki_status` 看计数与覆盖）
 3. 把异常项清单报告给 coordinator；**最终收尾（finish-cycle：changelog 落表 + 状态刷新 + lint）由 coordinator 串行执行**——你不跑收尾、不手工改 index/log
 

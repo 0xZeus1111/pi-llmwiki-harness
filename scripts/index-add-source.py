@@ -45,6 +45,17 @@ COUNT_KEYS = {
     "实体页数": "entities",
     "合成页数": "synthesis",
     "笔记页数": "notes",
+    "项目页数": "projects",
+    "裁决页数": "decisions",
+}
+
+# 概要计数行缺失时的插入锚（老 index 补建新字段行，2026-12-04 口径对齐）
+COUNT_INSERT_AFTER = {"项目页数": "笔记页数", "裁决页数": "项目页数"}
+
+# projects/decisions 工作记录表节定义（缺失时自动建节，消灭 index 注册盲区）
+WORKLOG_SECTIONS = {
+    "project": ("Projects", "| 文件 | 项目 | 日期 | 标签 |", "|------|------|------|------|"),
+    "decision": ("Decisions", "| 文件 | 议题 | 日期 | 标签 |", "|------|------|------|------|"),
 }
 
 
@@ -63,7 +74,7 @@ def parse_frontmatter(text: str) -> dict:
         if line.startswith("  - ") or line.startswith("- "):
             if current_key:
                 item = line[4:] if line.startswith("  - ") else line[2:]
-                current_list.append(item.strip())
+                current_list.append(item.strip().strip("\"'"))
         else:
             if current_key and current_list:
                 meta[current_key] = current_list
@@ -182,15 +193,22 @@ def insert_row_after_section(text: str, row: str, section: str) -> str | None:
 
 
 def sync_counts(text: str, today: str) -> str:
-    """用 wiki-status.status() 重算概要计数并刷新最后更新。"""
+    """用 wiki-status.status() 重算概要计数并刷新最后更新；新计数行缺失时按锚插入。"""
     counts = compute_status()
     for label, key in COUNT_KEYS.items():
-        text = re.sub(rf"(?m)^- {label}：\d+$", f"- {label}：{counts[key]}", text)
+        pat = rf"(?m)^- {label}：\d+$"
+        if re.search(pat, text):
+            text = re.sub(pat, rf"- {label}：{counts[key]}", text)
+        elif label in COUNT_INSERT_AFTER:
+            anchor = rf"(?m)^- {COUNT_INSERT_AFTER[label]}：\d+$"
+            if re.search(anchor, text):
+                text = re.sub(anchor, lambda m, l=label, k=key: f"{m.group(0)}\n- {l}：{counts[k]}", text, count=1)
     text = re.sub(r"(?m)^- 最后更新：\d{4}-\d{2}-\d{2}$", f"- 最后更新：{today}", text)
     return text
 
 
-def add_source_row(slug: str, index_path: Path = INDEX, dry_run: bool = False) -> str:
+def add_source_row(slug: str, index_path: Path = INDEX, dry_run: bool = False,
+                   update: bool = False) -> str:
     """注册 source 页到 index（行插入 + 计数同步）。返回变更摘要。"""
     row = build_row(slug)
     if row is None:
@@ -199,7 +217,16 @@ def add_source_row(slug: str, index_path: Path = INDEX, dry_run: bool = False) -
     text = index_path.read_text(encoding="utf-8")
     changes = []
     if f"| [[{slug}]] |" in text:
-        changes.append(f"row [[{slug}]] 已存在，跳过插入")
+        if update:
+            lines = text.splitlines()
+            for i, l in enumerate(lines):
+                if f"| [[{slug}]] |" in l:
+                    lines[i] = row
+                    break
+            text = "\n".join(lines)
+            changes.append(f"更新行 {row}")
+        else:
+            changes.append(f"row [[{slug}]] 已存在，跳过插入")
     else:
         new_text = insert_row(text, row)
         if new_text is None:
@@ -219,7 +246,8 @@ def add_source_row(slug: str, index_path: Path = INDEX, dry_run: bool = False) -
 
 def add_table_row(section: str, slug: str, row: str,
                   index_path: Path = INDEX, dry_run: bool = False) -> str:
-    """往 index 的指定表（Concepts/Entities/…）插一行 + 同步计数。幂等。"""
+    """往 index 的指定表（Concepts/Entities/…）插一行 + 同步计数。幂等；
+    Projects/Decisions 节缺失时自动建节（表头+分隔行+行）追到文尾。"""
     text = index_path.read_text(encoding="utf-8")
     changes = []
     if f"| [[{slug}]] |" in text:
@@ -227,10 +255,16 @@ def add_table_row(section: str, slug: str, row: str,
     else:
         new_text = insert_row_after_section(text, row, section)
         if new_text is None:
-            print(f"Error: 找不到 {section} 表头 in {index_path}", file=sys.stderr)
-            raise SystemExit(1)
+            sect_def = next((v for v in WORKLOG_SECTIONS.values() if v[0] == section), None)
+            if sect_def is None:
+                print(f"Error: 找不到 {section} 表头 in {index_path}", file=sys.stderr)
+                raise SystemExit(1)
+            _, header, sep = sect_def
+            new_text = text.rstrip("\n") + f"\n\n## {section}\n{header}\n{sep}\n{row}\n"
+            changes.append(f"[{section}] 新建表节并插入行 {row}")
+        else:
+            changes.append(f"[{section}] 插入行 {row}")
         text = new_text
-        changes.append(f"[{section}] 插入行 {row}")
     today = date.today().isoformat()
     text = sync_counts(text, today)
     changes.append(f"概要计数同步（总 {compute_status()['total_pages']} 页）")
@@ -258,13 +292,92 @@ def add_entity_row(slug: str, etype: str, summary: str,
     )
 
 
+def add_note_row(slug: str, index_path: Path = INDEX, dry_run: bool = False) -> str:
+    """注册 notes 页到 index Notes 表（行格式：| [[slug]] | 来源 | 日期 | 标签 |）。"""
+    hits = [p for p in (BASE / "wiki" / "notes").rglob("*.md") if p.stem == slug]
+    if not hits:
+        print(f"Error: notes 页未找到: {slug}", file=sys.stderr)
+        raise SystemExit(1)
+    meta = parse_frontmatter(hits[0].read_text(encoding="utf-8"))
+    src = meta.get("source") or "用户实践"
+    import subprocess
+    r = subprocess.run(["git", "log", "--format=%ad", "--date=short", "--reverse", "--",
+                        str(hits[0].relative_to(BASE))],
+                       capture_output=True, text=True, cwd=BASE)
+    d = r.stdout.strip().splitlines()[0] if r.stdout.strip() else date.fromtimestamp(hits[0].stat().st_mtime).isoformat()
+    tags = ", ".join((meta.get("tags") or [])[:4])
+    return add_table_row("Notes", slug, f"| [[{slug}]] | {src} | {d} | {tags} |",
+                         index_path, dry_run)
+
+
+def _first_git_date(path: Path) -> str:
+    import subprocess
+    r = subprocess.run(["git", "log", "--format=%ad", "--date=short", "--reverse", "--",
+                        str(path.relative_to(BASE))],
+                       capture_output=True, text=True, cwd=BASE)
+    return r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
+
+
+def add_worklog_row(kind: str, slug: str, index_path: Path = INDEX,
+                    dry_run: bool = False) -> str:
+    """注册 projects/ 或 decisions/ 工作记录页到 index 对应表节（2026-12-04 注册盲区闭环）。
+    列二：project=首个子目录名；decision=首个 tag（议题）。"""
+    section = WORKLOG_SECTIONS[kind][0]
+    root = BASE / "wiki" / ("projects" if kind == "project" else "decisions")
+    hits = [p for p in root.rglob("*.md") if p.stem == slug]
+    if not hits:
+        print(f"Error: {kind} 页未找到: {slug}", file=sys.stderr)
+        raise SystemExit(1)
+    path = hits[0]
+    meta = parse_frontmatter(path.read_text(encoding="utf-8"))
+    tags = meta.get("tags") or []
+    if isinstance(tags, str):
+        tags = [tags]
+    if kind == "project":
+        rel = path.relative_to(root)
+        group = rel.parts[0] if len(rel.parts) > 1 else "—"
+    else:
+        group = tags[0] if tags else "裁定"
+    d = str(meta.get("date") or "") or _first_git_date(path) or date.fromtimestamp(path.stat().st_mtime).isoformat()
+    tags_str = ", ".join(t for t in tags[:4] if t != group)
+    return add_table_row(section, slug, f"| [[{slug}]] | {group} | {d} | {tags_str} |",
+                         index_path, dry_run)
+
+
+def add_concept_row_from_page(slug: str, index_path: Path = INDEX, dry_run: bool = False) -> str:
+    """注册 concepts 页到 index Concepts 表（从页 frontmatter/定义节推导行字段）。"""
+    path = BASE / "wiki" / "concepts" / f"{slug}.md"
+    if not path.exists():
+        print(f"Error: concept 页未找到: {path}", file=sys.stderr)
+        raise SystemExit(1)
+    text = path.read_text(encoding="utf-8")
+    meta = parse_frontmatter(text)
+    conf = str(meta.get("confidence") or "low")
+    nsrc = len(meta.get("sources") or [])
+    m = re.search(r"##\s*定义\n+([^\n]+)", text)
+    summary = (m.group(1).strip() if m else "")[:60] or slug
+    return add_concept_row(slug, summary, conf, nsrc or 1, index_path, dry_run)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("slug", help="source 页文件名 stem（不含 .md）")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--update", action="store_true",
+                        help="已存在行时就地更新而非跳过（修复 raw 列等字段变更）")
+    parser.add_argument("--section", choices=["source", "notes", "concept", "project", "decision"],
+                        default="source",
+                        help="注册目标表；notes/concept/project/decision 从页 frontmatter 推导行字段")
     args = parser.parse_args()
 
-    print(add_source_row(args.slug, dry_run=args.dry_run))
+    if args.section == "notes":
+        print(add_note_row(args.slug, dry_run=args.dry_run))
+    elif args.section == "concept":
+        print(add_concept_row_from_page(args.slug, dry_run=args.dry_run))
+    elif args.section in ("project", "decision"):
+        print(add_worklog_row(args.section, args.slug, dry_run=args.dry_run))
+    else:
+        print(add_source_row(args.slug, dry_run=args.dry_run, update=args.update))
     return 0
 
 

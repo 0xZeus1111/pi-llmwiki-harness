@@ -4,7 +4,11 @@
   1. apply-changelog.py --all  — 消费 wiki/.changelog/ 的 pending changelog，确定性更新 index/log
   2. wiki-status.py --json     — 刷新页面计数，验证 index 概要一致
   3. (可选 --shrink) check-sources-shrink.py --working — 校验概念/实体页 sources 未被错误替换
-  4. (可选 --lint)  wiki-lint.py — 全站健康检查并落盘 wiki/health/
+  4. (可选 --lint)  wiki-lint.py — 全站健康检查并落盘 wiki/health/（区分新增/存量，--update-baseline 降噪）
+  4b. claims-check.py — .claims 证据锚机检（非阻断，断链只报告）
+  4c. (--lint 时) consolidation-queue.py — 消化队列自动触发（D 触发器，非阻断）：
+      孤儿/占位增量或存量超阈值 → 落盘 wiki/health/consolidation-queue.md 供派 consolidator
+  5. basic-memory reindex — wiki/ 语义索引增量同步（bm 为语义检索层，失败不阻断）
 
 用法：
   python3 scripts/finish-cycle.py [--shrink] [--lint] [--json]
@@ -29,6 +33,8 @@ def main() -> int:
     ap.add_argument("--lint", action="store_true", help="run wiki-lint.py after status")
     ap.add_argument("--shrink", action="store_true",
                     help="run check-sources-shrink.py --working (concept/entity sources list regression)")
+    ap.add_argument("--update-baseline", action="store_true",
+                    help="pass through to wiki-lint: 把本次全部问题标为已复核存量（降噪基线）")
     ap.add_argument("--json", action="store_true", help="emit machine-readable summary")
     args = ap.parse_args()
 
@@ -84,7 +90,17 @@ def main() -> int:
         for f in st.get("uncompiled_files", []):
             print(f"  - 未编译: {f}")
 
-    # 2b. 可选 sources-shrink 检查（compiler 常见 bug：重写 frontmatter 只写新源、丢旧源）
+    # 2b. 检索缓存刷新（wiki_query 数据源；wiki-registry 自带过期检测，这里显式重建保鲜）
+    r = run([sys.executable, "scripts/wiki-registry.py", "build"])
+    if not args.json and r.stdout.strip():
+        print(f"[finish-cycle] registry: {r.stdout.strip()}")
+
+    # 2d. 域内子索引重建（T2a，2026-12-04d：scope 不拆库，tag+inbound 两跳归域）——非阻断
+    sr = run([sys.executable, "scripts/scope-index.py"])
+    if not args.json and sr.stdout.strip():
+        print(f"[finish-cycle] {sr.stdout.strip()}")
+
+    # 2c. 可选 sources-shrink 检查（compiler 常见 bug：重写 frontmatter 只写新源、丢旧源）
     if args.shrink:
         r = run([sys.executable, "scripts/check-sources-shrink.py", "--working"])
         if args.json:
@@ -95,23 +111,88 @@ def main() -> int:
             print(r.stderr, file=sys.stderr)
             return r.returncode
 
-    # 3. 可选 lint
+    # 3. 可选 lint（只盯新增：存量警告已入 wiki/health/.baseline.json 降噪基线）
     if args.lint:
         from datetime import date
-        lr = run([sys.executable, "scripts/wiki-lint.py", "--json"])
+        lint_args = [sys.executable, "scripts/wiki-lint.py", "--json"]
+        if args.update_baseline:
+            lint_args.append("--update-baseline")
+        lr = run(lint_args)
         if lr.returncode != 0:
             print(lr.stderr, file=sys.stderr)
             return 1
         lint = json.loads(lr.stdout)
         summary["lint"] = {
             "errors": lint.get("errors"),
+            "new_errors": lint.get("new_errors"),
             "warnings": lint.get("warnings_count"),
+            "new_warnings": lint.get("new_warnings"),
             "health_report": f"wiki/health/{date.today().isoformat()}.md",
         }
         if not args.json:
-            print(f"[finish-cycle] lint: errors={lint.get('errors')} "
-                  f"warnings={lint.get('warnings_count')} "
+            print(f"[finish-cycle] lint: errors={lint.get('errors')} (🆕{lint.get('new_errors', '?')}) "
+                  f"warnings={lint.get('warnings_count')} (🆕{lint.get('new_warnings', '?')}) "
                   f"health→ wiki/health/{date.today().isoformat()}.md")
+        if lint.get("new_errors"):
+            print("[finish-cycle] ⚠️ 存在新增 ERROR，建议复核或派 qa", file=sys.stderr)
+
+    # 3b. claims 证据锚机检（B 阶段，2026-12-04）：非阻断——只报告断链数，供 coordinator 复核
+    cr = run([sys.executable, "scripts/claims-check.py", "--json"])
+    if cr.returncode == 0 and cr.stdout.strip():
+        cc = json.loads(cr.stdout)
+        summary["claims"] = {"total": cc["total"], "broken": cc["broken"]}
+        if not args.json:
+            tag = "全部完好" if not cc["broken"] else f"断链 {cc['broken']}，跑 scripts/claims-check.py 看明细"
+            print(f"[finish-cycle] claims: {cc['total']} 条证据锚（{tag}）")
+        if cc["broken"]:
+            print(f"[finish-cycle] ⚠️ claims 断链 {cc['broken']} 条（不阻断）", file=sys.stderr)
+
+    # 3c. 消化队列自动触发（2026-12-04c，Letta dreaming 式事件触发）：
+    #     孤儿/占位欠账超阈值 → 输出待消化批次清单，消化 pass 不再依赖人想起来。非阻断
+    if args.lint:
+        queue_args = [sys.executable, "scripts/consolidation-queue.py"]
+        if args.json:
+            queue_args.append("--json")
+        qr = run(queue_args)
+        if qr.returncode == 0 and qr.stdout.strip():
+            if args.json:
+                try:
+                    summary["consolidation_queue"] = json.loads(qr.stdout)
+                except Exception:
+                    pass
+            else:
+                print(qr.stdout, end="")
+        else:
+            print("[finish-cycle] consolidation-queue 失败（不阻断）", file=sys.stderr)
+
+    # 3e. 金标回归（T2b，2026-12-04d）：非阻断——hit 下降 = 本轮编译破坏导航，供 coordinator 拦截
+    er = run([sys.executable, "eval/run-eval.py", "--json"])
+    if er.returncode == 0 and er.stdout.strip():
+        try:
+            ev = json.loads(er.stdout)
+            summary["eval"] = {"n": ev["n"], "hit_at_k": ev["hit_at_k"],
+                               "self_sufficient": ev["self_sufficient"]}
+            if not args.json:
+                print(f"[finish-cycle] eval: hit@{ev['topk']} {ev['hit_at_k']}/{ev['n']}"
+                      f" | 自足率 {ev['self_sufficient']}/{ev['n']} → eval/report-*.md")
+                if ev["hit_at_k"] < ev["n"]:
+                    print("[finish-cycle] ⚠️ 金标题 MISS，本轮改动可能破坏导航，建议复核", file=sys.stderr)
+        except Exception:
+            pass
+
+    # 4. bm 语义索引同步（P3：basic-memory 项目直接索引 wiki/，语义检索层复用 bm，不自建）
+    #    非致命：CLI 缺失或失败只提示，不阻断收尾
+    import shutil as _shutil
+    if _shutil.which("basic-memory"):
+        br = run(["basic-memory", "reindex", "-p", "pi-llmwiki"])
+        if not args.json:
+            if br.returncode == 0:
+                print("[finish-cycle] bm: 语义索引增量同步已触发（semantic 检索可用）")
+            else:
+                print("[finish-cycle] bm: reindex 失败（不阻断；bm 运行时 watcher 会自动补）",
+                      file=sys.stderr)
+    elif not args.json:
+        print("[finish-cycle] bm: 未装 basic-memory CLI，跳过语义索引步骤")
 
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))

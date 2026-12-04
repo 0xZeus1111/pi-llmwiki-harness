@@ -44,6 +44,8 @@ def resolve_slug(slug):
             return p2
     # Try glob
     for md in WIKI_DIR.rglob("*.md"):
+        if ".changelog" in md.parts or "health" in md.parts:
+            continue
         if md.stem == slug:
             return md
     return None
@@ -83,7 +85,7 @@ def parse_frontmatter(lines):
                 current_key = key.strip()
                 val = val.strip()
                 if val.startswith("[") and val.endswith("]"):
-                    meta[current_key] = [v.strip().strip("\"'") for v in val[1:-1].split(",")]
+                    meta[current_key] = [v.strip().strip("\"'") for v in val[1:-1].split(",") if v.strip()]
                     current_key = None
                 elif val:
                     meta[current_key] = val.strip("\"'")
@@ -113,14 +115,34 @@ def serialize_frontmatter(meta):
     return lines
 
 
+def _validate_source_name(name):
+    """add-source 只接受 wiki/sources/ 真实存在的源页名（存量约定：裸名无前缀）。
+    防护：compiler 事故 2026-12-04——概忪/实体页名被误写进 sources 列表。"""
+    if "--force" in sys.argv:
+        return name.split("/")[-1]
+    clean = name.split("/")[-1] if name.startswith("sources/") else name
+    if (WIKI_DIR / "sources" / f"{clean}.md").exists():
+        return clean
+    for d in ("concepts", "entities", "synthesis", "notes", "decisions", "projects"):
+        if (WIKI_DIR / d / f"{clean}.md").exists():
+            print(f"Error: '{name}' 是 {d}/ 页，不是源引用（wiki/sources/ 下无此页）。"
+                  f"加链接请用 add-link；概念页被本源支撑是改那个概念页的 sources，不是反向。"
+                  f"确属特殊命名请 --force。", file=sys.stderr)
+            sys.exit(1)
+    print(f"Error: wiki/sources/{clean}.md 不存在，无法登记为 source（--force 跳过校验）。",
+          file=sys.stderr)
+    sys.exit(1)
+
+
 def cmd_add_source():
     """Add one or more sources to a concept page's frontmatter sources list."""
-    if len(sys.argv) < 4:
-        print("Usage: python3 scripts/wiki-update.py add-source <slug> <source1> [<source2> ...]", file=sys.stderr)
+    args = [a for a in sys.argv[3:] if a != "--force"]
+    if len(sys.argv) < 4 or not args:
+        print("Usage: python3 scripts/wiki-update.py add-source <slug> <source1> [<source2> ...] [--force]", file=sys.stderr)
         sys.exit(1)
 
     slug = sys.argv[2]
-    source_slugs = sys.argv[3:]
+    source_slugs = [_validate_source_name(s) for s in args]
 
     path = resolve_slug(slug)
     if not path:
@@ -227,6 +249,32 @@ def cmd_add_link():
     print(f"Added link [[{target}]] to {slug}")
 
 
+# 与 wiki-lint.py PLACEHOLDER_IDIOMS 同步（2026-12-04）：append-to 命中节内的字面占位句清理，
+# 避免「回灌了真实内容但占位句仍在」的债累积（见 health 报告占位节不降反平的复盘）。
+PLACEHOLDER_IDIOMS = (
+    "暂无自己的实践，待 synthesis 回灌",
+    "暂无已发现的张力与缺口",
+    "待补充外部观点来源",
+)
+
+
+def strip_section_placeholders(section_text: str) -> tuple[str, int]:
+    """删除节内字面占位句：整句即占位→删行；占位+真实尾注→只删前缀保留尾注。返回 (新文本, 清理数)。"""
+    removed = 0
+    out = []
+    for ln in section_text.splitlines():
+        hit = next((i for i in PLACEHOLDER_IDIOMS if i in ln), None)
+        if hit:
+            rest = ln.replace(hit, "", 1).strip().lstrip("。，、 ").rstrip()
+            removed += 1
+            if rest:
+                out.append(rest)
+            # 纯占位行直接丢弃
+            continue
+        out.append(ln)
+    return "\n" + "\n".join(out) + "\n", removed
+
+
 def cmd_append_to():
     """Append content to a specific section (dedup + auto-touch updated).
 
@@ -281,8 +329,20 @@ def cmd_append_to():
         print(f"No-op: content already present in ## {section} of {slug}, skipped")
         return
 
-    # Insert content before the next section
-    new_body = body[:section_end] + "\n" + content + "\n" + body[section_end:]
+    # 占位句清理：本次追加到该节，节内字面占位句即被真实内容取代（确定性搬运，非策展判断）
+    if any(i in section_text for i in PLACEHOLDER_IDIOMS):
+        cleaned, n_removed = strip_section_placeholders(section_text)
+        body = body[:section_start] + cleaned + body[section_end:]
+        nxt = re.search(r"^##\s+", body[section_start:], re.MULTILINE)
+        section_end = section_start + (nxt.start() if nxt else len(body) - section_start)
+        print(f"Cleaned {n_removed} placeholder line(s) from ## {section} of {slug}")
+
+    # Insert content before the next section.
+    # 修复 2026-12-04：旧拼接使追加内容与下一个 `##` 标题粘连（只隔一个 \n）——
+    # 统一规范化：尾部空行剪齐，content 前后各留恰好一个空行。
+    head = body[:section_end].rstrip()
+    tail = body[section_end:]
+    new_body = (head + "\n\n" + content + "\n\n" + tail.lstrip("\n")) if tail.strip() else (head + "\n\n" + content)
 
     # Auto-touch updated date in frontmatter
     meta["updated"] = date.today().isoformat()

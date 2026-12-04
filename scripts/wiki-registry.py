@@ -4,7 +4,7 @@ wiki-registry.py — Pre-computed wiki page registry for efficient discovery.
 
 Usage:
   python3 scripts/wiki-registry.py build          # Build/update the registry cache
-  python3 scripts/wiki-registry.py query <terms>  # Find pages matching keywords (comma-separated)
+  python3 scripts/wiki-registry.py query <terms>  # Find pages matching keywords (space or comma-separated)
   python3 scripts/wiki-registry.py lookup <slug1> [<slug2> ...]  # Show page metadata (multi-slug → JSON array)
   python3 scripts/wiki-registry.py stats          # Show registry statistics
 
@@ -36,18 +36,31 @@ def extract_frontmatter(path):
         if end != -1:
             front = content[3:end].strip()
             text = content[end + 3:].strip()
-            for line in front.split("\n"):
-                if ":" in line:
-                    key, _, val = line.partition(":")
-                    key = key.strip()
-                    val = val.strip()
-                    if val.startswith("[") and val.endswith("]"):
-                        val = [v.strip().strip("\"'") for v in val[1:-1].split(",")]
-                    elif val.lower() in ("true", "false"):
-                        val = val.lower() == "true"
-                    else:
-                        val = val.strip("\"'")
-                    meta[key] = val
+            lines = front.split("\n")
+            i = 0
+            while i < len(lines):
+                line = lines[i]
+                i += 1
+                if ":" not in line or line.lstrip().startswith("#"):
+                    continue
+                key, _, val = line.partition(":")
+                key = key.strip()
+                val = val.strip()
+                if not key or key.startswith("-") or key.startswith(" "):
+                    continue
+                if val == "":
+                    # 块列表：后续行以 "- " 开头（YAML 允许零缩进）
+                    items = []
+                    while i < len(lines) and re.match(r"^-\s|^\s+-\s", lines[i]):
+                        items.append(re.sub(r"^\s*-\s+", "", lines[i]).strip().strip("\"'"))
+                        i += 1
+                    meta[key] = items if items else ""
+                elif val.startswith("[") and val.endswith("]"):
+                    meta[key] = [v.strip().strip("\"'") for v in val[1:-1].split(",") if v.strip()]
+                elif val.lower() in ("true", "false"):
+                    meta[key] = val.lower() == "true"
+                else:
+                    meta[key] = val.strip("\"'")
     return meta, text
 
 
@@ -108,6 +121,7 @@ def scan_page(path):
         "title": title,
         "type": page_type,
         "tags": tags,
+        "aliases": [a for a in (meta.get("aliases") or []) if isinstance(a, str)] if isinstance(meta.get("aliases"), list) else ([meta["aliases"]] if isinstance(meta.get("aliases"), str) and meta.get("aliases") else []),
         "wikilinks": wikilinks,
         "summary": summary,
         "file": str(rel_path),
@@ -125,7 +139,8 @@ def build_registry():
     for md_file in sorted(WIKI_DIR.rglob("*.md")):
         # Skip health reports and index
         rel = md_file.relative_to(WIKI_DIR).as_posix()
-        if rel.startswith("health/") or rel == "index.md":
+        if (rel.startswith("health/") or rel.startswith(".changelog/")
+                or rel.startswith("index-scopes/") or rel == "index.md"):
             continue
         try:
             entry = scan_page(md_file)
@@ -147,10 +162,17 @@ def build_registry():
 
 
 def load_registry():
-    """Load the cached registry, rebuilding if missing."""
+    """Load the cached registry; 缓存过期（wiki/ 有更新文件）或缺失时重建。"""
     if not REGISTRY_FILE.exists():
         print("Registry not found, building...", file=sys.stderr)
         return build_registry()
+    reg_mtime = REGISTRY_FILE.stat().st_mtime
+    for md in WIKI_DIR.rglob("*.md"):
+        if "health" in md.parts or ".changelog" in md.parts or "index-scopes" in md.parts:
+            continue
+        if md.stat().st_mtime > reg_mtime:
+            print("Registry stale (wiki/ has newer files), rebuilding...", file=sys.stderr)
+            return build_registry()
     return json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))
 
 
@@ -159,7 +181,7 @@ def query_pages(terms, registry=None):
     if registry is None:
         registry = load_registry()
 
-    terms = [t.strip().lower() for t in terms.split(",") if t.strip()]
+    terms = [t.strip().lower() for t in re.split(r"[,\s]+", terms) if t.strip()]
     results = []
 
     for page in registry["pages"]:
@@ -167,6 +189,7 @@ def query_pages(terms, registry=None):
         searchable = (
             page.get("title", "").lower() + " " +
             " ".join(page.get("tags", [])) + " " +
+            " ".join(page.get("aliases", [])).lower() + " " +
             page.get("summary", "").lower()
         )
         for term in terms:
@@ -186,12 +209,18 @@ def query_pages(terms, registry=None):
 
 
 def lookup_page(slug, registry=None):
-    """Look up a single page by slug."""
+    """Look up a single page by slug（未命中时回退 aliases 旧名）。"""
     if registry is None:
         registry = load_registry()
     for page in registry["pages"]:
         if page["slug"] == slug or page["slug"].endswith("/" + slug):
             return page
+    # P2: aliases 回退——改名后的旧 wikilink 名仍可解析
+    for page in registry["pages"]:
+        for a in page.get("aliases", []) or []:
+            if a and (a == slug or a.endswith("/" + slug.rsplit("/", 1)[-1]) or
+                      a.rsplit("/", 1)[-1] == slug.rsplit("/", 1)[-1]):
+                return page
     return None
 
 

@@ -33,9 +33,12 @@ def source_raw_paths() -> set[str]:
             if not in_fm:
                 continue
             # Match YAML array entry: "- raw/path" possibly with continuation
-            m = re.match(r"\s*-\s+(raw/.+)", line)
+            # （文件名含引号等特殊字符时 YAML 会用 '...' 包裹值，同样兼容）
+            m = re.match(r"\s*-\s+['\"]?(raw/.+)", line)
             if m:
                 path = m.group(1)
+                if path.endswith(("'", '"')):
+                    path = path[:-1]
                 # Collect multi-line continuation (indented lines without "- " prefix)
                 j = i + 1
                 while j < len(lines):
@@ -84,9 +87,11 @@ def uncompiled() -> list[str]:
 
 
 def status() -> dict:
-    counts = {"sources": 0, "concepts": 0, "entities": 0, "synthesis": 0, "notes": 0}
+    counts = {"sources": 0, "concepts": 0, "entities": 0, "synthesis": 0, "notes": 0,
+              "projects": 0, "decisions": 0}
     for p in WIKI.rglob("*.md"):
-        if "health" in p.parts or p == WIKI / "index.md":
+        if ("health" in p.parts or ".changelog" in p.parts or "index-scopes" in p.parts
+                or p == WIKI / "index.md"):
             continue
         rel = p.relative_to(WIKI)
         if rel.parts[0] == "sources": counts["sources"] += 1
@@ -94,6 +99,8 @@ def status() -> dict:
         elif rel.parts[0] == "entities": counts["entities"] += 1
         elif rel.parts[0] == "synthesis": counts["synthesis"] += 1
         elif rel.parts[0] == "notes": counts["notes"] += 1
+        elif rel.parts[0] == "projects": counts["projects"] += 1
+        elif rel.parts[0] == "decisions": counts["decisions"] += 1
     counts["total_pages"] = sum(counts.values())
     counts["uncompiled"] = len(uncompiled())
     counts["uncompiled_files"] = uncompiled()

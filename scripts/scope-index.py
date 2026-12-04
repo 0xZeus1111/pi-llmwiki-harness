@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""scope-index.py — 域内子索引（T2a，2026-12-04d）。
+
+背景：wiki/index.md 已 1200+ 行平铺，人类导航失效；外部社区共识（Karpathy gist 1061
+评论失败族 3 + Chroma context-rot）「scope, don't filter」——按域收窄而非事后过滤。
+本库取中间态：不拆目录，按 tag 聚簇生成域内视图 wiki/index-scopes/<域>.md，
+query 流程可先定位域、再在域内检索（token 与噪声双降）。
+
+域映射 = 脚本内 DOMAINS 配置（人工可调；改动只影响视图不影响页面）。
+每页按 tags 归入首个命中域（不重复出现），未命中进「其他」统计行。
+
+用法：
+  python3 scripts/scope-index.py [--json] [--domain <名字>]
+退出码：0 正常；1 registry 缺失/过期（提示先 wiki-registry.py build）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REGISTRY = ROOT / ".wiki-registry.json"
+OUT_DIR = ROOT / "wiki" / "index-scopes"
+
+# 域定义：名字 → tags 集合（命中任一即归属；顺序即优先级）
+DOMAINS: dict[str, list[str]] = {
+    "量化与链上MEV": ["onchain-mev", "MEV", "量化交易", "套利", "三明治攻击", "资金费率",
+                      "永续合约", "做市", "风控", "回测", "CEX", "DEX", "AMM", "DeFi",
+                      "Uniswap", "预测市场"],
+    "钱包与密码学": ["钱包", "MPC", "MPC钱包", "嵌入式钱包", "无私钥", "passkey", "TEE",
+                     "secp256k1", "门限签名", "WebAuthn", "火币", "交易所安全"],
+    "TapeOut与链上计算": ["TapeOut", "网表协议", "BEP-652", "LATCH", "REF", "链上计算",
+                          "ecrecover", "电路设计"],
+    "AI战略与Agent": ["ai战略", "agent架构", "LLM", "上下文工程", "上下文压缩", "token",
+                      "agent", "AI", "claude-code", "pi", "多agent系统", "autoresearch",
+                      "认知表现", "AI编程"],
+    "内容与写作管线": ["公众号", "公众号文章", "写作", "声纹卡", "内容管线", "科普",
+                       "内化输出", "待发布"],
+    "职业与创业": ["创业", "面试", "求职", "Lazycat", "团队", "管理", "harness",
+                   "工程效能", "金融科技工程"],
+}
+
+TYPE_ORDER = ["concept", "source", "entity", "synthesis", "note", "project", "decision"]
+TYPE_LABEL = {"concept": "概念", "source": "源页", "entity": "实体",
+              "synthesis": "综合", "note": "笔记", "project": "项目", "decision": "决策"}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--domain", help="只重建单域")
+    args = ap.parse_args()
+
+    if not REGISTRY.exists():
+        print("registry 缺失：先跑 python3 scripts/wiki-registry.py build", file=sys.stderr)
+        return 1
+    reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    pages = reg["pages"]
+    pages_list = list(pages.values()) if isinstance(pages, dict) else pages
+
+    assigned: dict[str, list[dict]] = {d: [] for d in DOMAINS}
+    unassigned_pages: list[dict] = []
+    slug2dom: dict[str, str] = {}
+    for p in pages_list:
+        if p["slug"] == "index" or "health" in p["slug"] or "index-scopes" in p["slug"]:
+            continue
+        tags = set(p.get("tags") or [])
+        hit = None
+        for d, dtags in DOMAINS.items():
+            if tags & set(dtags):
+                hit = d
+                break
+        if hit:
+            assigned[hit].append(p)
+            slug2dom[p["slug"]] = hit
+        else:
+            unassigned_pages.append(p)
+
+    # 第二跳：零归属页若被已归属页链接（如公众号 hub），随引用方归域（inbound 继承）
+    inbound_dom: dict[str, str] = {}
+    for p in pages_list:
+        d = slug2dom.get(p["slug"])
+        if not d:
+            continue
+        for link in set(p.get("wikilinks") or []):
+            inbound_dom.setdefault(link.split("/")[-1], d)
+    still = []
+    for p in unassigned_pages:
+        d = inbound_dom.get(p["slug"].split("/")[-1])
+        if d:
+            assigned[d].append(p)
+            slug2dom[p["slug"]] = d
+        else:
+            still.append(p)
+    other = len(still)
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    today = date.today().isoformat()
+    out = {}
+    for d, plist in assigned.items():
+        if args.domain and d != args.domain:
+            continue
+        lines = ["---", "type: machine-report", f"generated: {today}",
+                 "generated_by: scope-index.py", "---", "",
+                 f"# 域内索引：{d}", "",
+                 f"> 共 {len(plist)} 页。机器生成，勿手工编辑；口径 = frontmatter tags 命中本域词表。",
+                 "> 导航：域内检索用 `wiki_query`/`wiki-registry.py query`，本页只做目录。", ""]
+        by_type: dict[str, list[dict]] = {}
+        for p in plist:
+            by_type.setdefault(p.get("type", "other"), []).append(p)
+        for t in TYPE_ORDER + sorted(set(by_type) - set(TYPE_ORDER)):
+            grp = by_type.get(t) or []
+            if not grp:
+                continue
+            grp.sort(key=lambda x: x["slug"])
+            lines.append(f"## {TYPE_LABEL.get(t, t)}（{len(grp)}）")
+            lines.append("")
+            for p in grp:
+                stem = p["slug"].split("/")[-1]
+                summ = (p.get("summary") or "").strip().replace("\n", " ")
+                summ = summ[:60] + "…" if len(summ) > 60 else summ
+                lines.append(f"- [[{stem}]]" + (f" — {summ}" if summ else ""))
+            lines.append("")
+        (OUT_DIR / f"{d}.md").write_text("\n".join(lines), encoding="utf-8")
+        out[d] = len(plist)
+
+    summary_path = OUT_DIR / "README.md"
+    rl = ["---", "type: machine-report", f"generated: {today}", "---", "",
+          "# 域内子索引（scope views）", "",
+          "| 域 | 页数 | 视图 |", "|---|---|---|"]
+    for d, n in out.items():
+        rl.append(f"| {d} | {n} | [{d}.md]({d}.md) |")
+    rl.append(f"| （未归属） | {other} | — |")
+    rl += ["", "词表配置见 scripts/scope-index.py DOMAINS。"]
+    summary_path.write_text("\n".join(rl) + "\n", encoding="utf-8")
+
+    if args.json:
+        print(json.dumps({"domains": out, "unassigned": other,
+                          "total_assigned": sum(out.values())}, ensure_ascii=False))
+    else:
+        print(f"[scope] {len(out)} 域共 {sum(out.values())} 页，未归属 {other} → wiki/index-scopes/")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
