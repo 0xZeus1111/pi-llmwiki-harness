@@ -27,18 +27,29 @@ OUT_DIR = ROOT / "wiki" / "index-scopes"
 
 # 域定义：名字 → tags 集合（命中任一即归属；顺序即优先级）
 DOMAINS: dict[str, list[str]] = {
-    "量化与链上MEV": ["onchain-mev", "MEV", "量化交易", "套利", "三明治攻击", "资金费率",
-                      "永续合约", "做市", "风控", "回测", "CEX", "DEX", "AMM", "DeFi",
-                      "Uniswap", "预测市场", "harness", "工程效能"],
-    "技术面试与后端": ["面试", "求职", "金融科技工程", "钱包后端", "MySQL", "Redis",
-                       "Kafka", "分布式", "系统设计", "高并发"],
+    # 顺序即归域优先级：工程线(共享页多)在前，理论线次之，研究域靠后
+    "链上MEV项目（Pancake）": ["onchain-mev", "pancake", "infinity", "harness",
+                                "工程效能", "reconcile", "refactor", "known-issue", "交付"],
+    "MEV与链上对抗研究": ["MEV", "三明治攻击", "PBS", "最优执行", "路由", "mempool",
+                          "私有内存池", "LVR", "夹子", "抢跑", "TracExp", "EvoPoC", "MEV-Search"],
+    "量化交易与衍生品": ["量化交易", "永续合约", "资金费率", "做市", "风控", "回测",
+                          "CEX", "ADL", "预测市场", "凸优化", "市场微结构", "订单簿",
+                          "做市商", "绩效归因", "套利", "arbitrage", "CTA", "Crypto量化"],
+    "DeFi与AMM研究": ["AMM", "DEX", "DeFi", "Uniswap", "集中流动性", "无常损失",
+                       "CFMM", "bonding-curve", "流动性挖矿", "滑点"],
+    "Arc链项目": ["arc", "Arc", "USDC", "Circle", "EVM差异", "eip-7708", "eip-1559",
+                   "稳定币原生"],
+    "Solana与多链技术": ["Solana", "Anchor", "PDA", "SVM", "Move", "Aptos", "Sui",
+                          "多链", "跨链"],
     "钱包与密码学": ["钱包", "MPC", "MPC钱包", "嵌入式钱包", "无私钥", "passkey", "TEE",
-                     "secp256k1", "门限签名", "WebAuthn", "火币", "交易所安全"],
+                     "secp256k1", "门限签名", "WebAuthn", "交易所安全", "稳定币", "支付"],
     "TapeOut与链上计算": ["TapeOut", "网表协议", "BEP-652", "LATCH", "REF", "链上计算",
                           "ecrecover", "电路设计"],
     "AI战略与Agent": ["ai战略", "agent架构", "LLM", "上下文工程", "上下文压缩", "token",
                       "agent", "AI", "claude-code", "pi", "多agent系统", "autoresearch",
                       "认知表现", "AI编程"],
+    "技术面试与后端": ["面试", "求职", "金融科技工程", "钱包后端", "MySQL", "Redis",
+                       "Kafka", "分布式", "系统设计", "高并发"],
     "内容与写作管线": ["公众号", "公众号文章", "写作", "声纹卡", "内容管线", "科普",
                        "内化输出", "待发布"],
     "创业与管理心法": ["创业", "团队", "管理", "销售", "招聘", "职场", "Lazycat",
@@ -79,6 +90,8 @@ def domain_health(assigned: dict, unassigned_pages: list, all_pages: list):
                 a, b = hot[i], hot[j]
                 if pages_by_tag[a] & pages_by_tag[b]:
                     continue  # 有页同时带两标 → 同簇
+                if min(len(a), len(b)) >= 3 and (a.lower() in b.lower() or b.lower() in a.lower()):
+                    continue  # 同义写法（MEV vs onchain-mev 类）不算混装
                 if tag_union.get(a, set()) & tag_union.get(b, set()):
                     continue  # 存在桥接 tag（如 永续合约 同连 资金费率/Uniswap）→ 同域
                 pairs.append((a, b, cnt[a], cnt[b]))

@@ -131,6 +131,7 @@ python3 scripts/wiki-lint.py --summary                        # 快速状态（�
 | `python3 scripts/backfill-concept-sources.py` | 概念页 sources 空值回填（源页 wikilinks 反推；`--dry-run` 预览，落盘走 add-source） |
 | `python3 scripts/log-append.py` | 带时间戳确定性 append log 条目 |
 | `python3 scripts/wiki-lint.py` | 全量健康检查，报告落盘 `wiki/health/`（矛盾检测已遮蔽代码段 mask_code，2026-12-04） |
-| `python3 scripts/claims-check.py [--json --strict]` | .claims 证据锚机检（B 阶段 2026-12-04）：file/lines/quote/page 四项完好性，口径同 apply-changelog；finish-cycle 自动带跑 |
+| `python3 scripts/claims-check.py [--json --strict]` | .claims 证据锚机检 + T1 时间判据（B 阶段 2026-12-04）：file/lines/quote/page 四项完好性，口径同 apply-changelog；2026-12-04d 增 valid_until 过期/冲突候选/时序取代；finish-cycle 自动带跑 |
+| `python3 scripts/scope-index.py [--domain X]` | 域内子索引（T2a）：tag 命中 + inbound 继承两跳归域，生成 wiki/index-scopes/ 域视图+README（域数随 DOMAINS 演进）；README 尾「词表健康」节=域漂移探测器：高频 tag 零共现∧无桥接∧非同义→拆域信号；未归域 tag 聚集≥8→新域候选；调域人工拍板；finish-cycle 2d 自动重建 |
 | `python3 scripts/consolidation-queue.py [--json]` | **消化队列自动触发**（D 触发器）：比对最近两份 health 报告 stats，占位 ▲≥10 / 孤儿 ▲≥5 / 孤儿存量≥30 任一超出 → 落盘 `wiki/health/consolidation-queue.md`（source 孤岛优先，首批≤10）；2026-12-04e 增 **hub 覆盖检查**：目录型 hub（synthesis+命名词+出站≥8且≥50%指叶子页）与孤岛 tag 宽松相交→行内 🗂 入集建议；未被覆盖 tag 聚集≥5→「建 hub 候选」节转人工；finish-cycle --lint 自动带跑，恒不阻断 |
 | draft 门槛（status 字段，2026-12-04c） | 口径见 templates/页面格式.md「全局约定：draft 门槛」：notes/ 缺省 draft，其余缺省 promoted；lint 报 `draft_citation`（编译产物 sources: 含 draft 页）；stats 新增 `orphans`/`draft_pages`/`draft_citations` 三键；promote 动作只能人工做 |
