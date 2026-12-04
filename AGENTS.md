@@ -124,7 +124,8 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `.pi/agents/` | 角色定义（pi-subagents frontmatter + 系统提示；run-role.sh 共用） | coordinator |
 | `templates/页面格式.md` | 页面格式模板唯一权威来源 | compiler/qa 写页面前必读 |
 | `.pi/extensions/` | pi 扩展（状态注入 / LLM 工具 / 安全护栏） | coordinator |
-| `scripts/` | 确定性脚本（index/log/lint/status） | 脚本，agent 永不手工替代 |
+| `scripts/` | 确定性脚本（index/log/lint/status/scope 视图/消化队列/claims 机检） | 脚本，agent 永不手工替代 |
+| `eval/` | 金标回归题集（golden.jsonl 人工出题 + run-eval.py 随收尾自动跑，契约见 eval/README.md） | 题集=用户/coordinator，跑=脚本 |
 
 ## 三个核心操作
 

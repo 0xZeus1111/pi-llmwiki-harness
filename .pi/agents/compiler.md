@@ -161,7 +161,7 @@ coordinator 会在委派 prompt 里给出**已识别候选关联页**（由 `wik
 - 在新创建的页面中添加 `[[wikilinks]]`（新页随 write 直接带）
 - 在被触及的已有页面中添加指向新页面的链接：changelog `operations` 声明 `{"op": "add-link", ...}`
 - 确保每个新页面至少有 2 个出站链接
-- **hub 自动入集**：新建源/笔记页的 tags 命中既有目录型 hub（synthesis 且名字含 索引/全景/总览/全览/盘点/目录/图谱/导读）而 hub 尚未收录它 → operations 声明 add-link（hub→新页）+ 新页正文补 hub 回链；只挂链不改 hub 正文，建 hub 本身不自行决策
+- **hub 自动入集**：新建源/笔记页的 tags 命中既有目录型 hub（synthesis 且名字含 索引/全景/总览/全览/盘点/目录/图谱/导读，且出站链接 ≥8 其中过半指向源/笔记/项目页——口径同 skill consolidation-queue 行）而 hub 尚未收录它 → operations 声明 add-link（hub→新页）+ 新页正文补 hub 回链；只挂链不改 hub 正文，建 hub 本身不自行决策
 
 ### Step 7: 返回 Index 变更建议（changelog JSON）
 不要直接编辑 `wiki/index.md`。写 changelog JSON 到 `wiki/.changelog/<slug>.json`——**完整 schema 见 skill「changelog 契约」**，行为要点：

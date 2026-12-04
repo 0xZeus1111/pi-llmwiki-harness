@@ -88,7 +88,7 @@ export default function (pi: ExtensionAPI) {
     name: "wiki_lint",
     label: "Wiki Lint",
     description:
-      "全量健康检查：断链/孤儿/矛盾/过时/格式/知识网络。报告区分新增/存量（wiki/health/.baseline.json 降噪基线），落盘 wiki/health/。",
+      "全量健康检查：断链/孤儿/矛盾/过时/格式/知识网络/draft 门槛（draft_citation）。报告区分新增/存量（wiki/health/.baseline.json 降噪基线），落盘 wiki/health/；stats 含 orphans/draft_pages/placeholder_sections（消化队列数据源）。",
     promptSnippet: "wiki 健康检查（新增 vs 存量基线）",
     promptGuidelines: [
       "lint 用 wiki_lint 触发，人工只复核报出的新增问题（存量已入基线）；修完一批后跑 --update-baseline 重刷基线。",
@@ -109,7 +109,7 @@ export default function (pi: ExtensionAPI) {
     name: "wiki_finish_cycle",
     label: "Wiki Finish Cycle",
     description:
-      "编译收尾一条命令：append 合规校验 → 消费 changelog（index/log 落表）→ 状态刷新 → sources-shrink 校验 → lint（新增/存量）→ bm 语义索引增量。compiler 写完页面 + changelog JSON 后必须调用。",
+      "编译收尾一条命令：append 合规 → changelog 落表(operations 重放) → 计数 → registry → scope 域视图 → sources-shrink → lint(新增/存量) → claims 机检+时间判据 → 消化队列(含 hub 覆盖建议) → 金标回归 → bm reindex；非阻断项异常只报告。compiler 写完页面 + changelog JSON 后必须调用。",
     promptSnippet: "编译收尾全包（changelog 落表 + lint）",
     promptGuidelines: [
       "任何 ingest/batch 写盘后，收尾只调 wiki_finish_cycle 一次；index.md 与 log.md 永不手工编辑。",
