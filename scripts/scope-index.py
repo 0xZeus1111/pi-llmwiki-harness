@@ -50,6 +50,62 @@ TYPE_LABEL = {"concept": "概念", "source": "源页", "entity": "实体",
               "synthesis": "综合", "note": "笔记", "project": "项目", "decision": "决策"}
 
 
+def domain_health(assigned: dict, unassigned_pages: list, all_pages: list):
+    """词表漂移探测器（纯自动信号，调域仍需人工拍板）：
+    ① 拆域信号：域内两高频 tag（各≥5 页）零共现 → 混装（本次 面试×创业 即此类）
+    ② 新域候选：有 tag 但未归任何域的页，tag 频次≥8 → 词表缺项
+    ③ 零 tag 欠账：无 tag 页计数（scope 覆盖上限问题，非词表问题）"""
+    from collections import Counter
+    sugg = []
+    # 全局：tag → 该 tag 所有页面的 tag 并集（桥接判据用）
+    tag_union: dict[str, set] = {}
+    for p in all_pages:
+        tg = set(p.get("tags") or set())
+        for t in tg:
+            tag_union.setdefault(t, set()).update(tg)
+    for d, plist in assigned.items():
+        if len(plist) < 12:
+            continue
+        cnt = Counter()
+        pages_by_tag = {}
+        for p in plist:
+            for t in (p.get("tags") or set()):
+                cnt[t] += 1
+                pages_by_tag.setdefault(t, set()).add(p["slug"])
+        hot = [t for t, n in cnt.items() if n >= 8]
+        pairs = []
+        for i in range(len(hot)):
+            for j in range(i + 1, len(hot)):
+                a, b = hot[i], hot[j]
+                if pages_by_tag[a] & pages_by_tag[b]:
+                    continue  # 有页同时带两标 → 同簇
+                if tag_union.get(a, set()) & tag_union.get(b, set()):
+                    continue  # 存在桥接 tag（如 永续合约 同连 资金费率/Uniswap）→ 同域
+                pairs.append((a, b, cnt[a], cnt[b]))
+        # 只报最大的两个互斥簇（a 与多个 b 零共现时取频次最高对），降噪
+        reported = set()
+        for a, b, na, nb in sorted(pairs, key=lambda x: -min(x[2], x[3])):
+            if a in reported or b in reported:
+                continue
+            reported.update((a, b))
+            sugg.append(f"【拆域】「{d}」：tag「{a}」({na}页) ×「{b}」({nb}页) 零共现，疑混装可拆")
+    known = set()
+    for dtags in DOMAINS.values():
+        known.update(dtags)
+    orphan_cnt = Counter()
+    for p in unassigned_pages:
+        for t in (p.get("tags") or set()):
+            if t not in known:
+                orphan_cnt[t] += 1
+    for t, n in orphan_cnt.most_common(4):
+        if n >= 8:
+            sugg.append(f"【新域/补词】未归域页高频 tag「{t}」({n}页)——可独立成域或并入现有域词表")
+    zero = sum(1 for p in all_pages if not (p.get("tags") or set()))
+    if zero:
+        sugg.append(f"【补 tag 欠账】{zero} 页零 tag（不受 scope-index 管辖，靠编译/批处理回填）")
+    return sugg
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
@@ -80,7 +136,6 @@ def main() -> int:
             slug2dom[p["slug"]] = hit
         else:
             unassigned_pages.append(p)
-
     # 第二跳：零归属页若被已归属页链接（如公众号 hub），随引用方归域（inbound 继承）
     inbound_dom: dict[str, str] = {}
     for p in pages_list:
@@ -136,6 +191,10 @@ def main() -> int:
     for d, n in out.items():
         rl.append(f"| {d} | {n} | [{d}.md]({d}.md) |")
     rl.append(f"| （未归属） | {other} | — |")
+    health = domain_health(assigned, [p for p in unassigned_pages
+                                      if p["slug"] not in slug2dom], pages_list)
+    rl += ["", "## 词表健康（自动探测，调域人工拍板）", ""]
+    rl += ([f"- {s}" for s in health] if health else ["- ✓ 无拆域/新域信号，零共现对未检出"])
     rl += ["", "词表配置见 scripts/scope-index.py DOMAINS。"]
     summary_path.write_text("\n".join(rl) + "\n", encoding="utf-8")
 
