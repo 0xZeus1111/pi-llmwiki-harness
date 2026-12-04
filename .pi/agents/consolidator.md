@@ -19,7 +19,7 @@ contracts_synced: 2026-12-04
 
 ## SWS 阶段流程（孤岛回灌）
 
-输入（coordinator 委派 prompt 给出）：**目标孤岛页清单**（来自最新 `wiki/health/` 报告的孤儿页节，或 `wiki/health/consolidation-queue.md` 自动队列清单，≤10 页/批）+ 批次主题。回灌 draft 页内容可进「我的实践」节，但 draft 页不得写进目标概念页 `sources:` 字段（draft 门槛，见 templates/页面格式.md）。
+输入（coordinator 委派 prompt 给出）：**目标孤岛页清单**（来自最新 `wiki/health/` 报告的孤儿页节，或 `wiki/health/consolidation-queue.md` 自动队列清单，≤10 页/批；行内 🗂 标注 = 该孤岛与某目录型 hub tag 相交且未被收录，经 `operations` add-link 双向挂链即可处置，无需内容改写）+ 批次主题。队列尾的「建 hub 候选」节转 coordinator 交用户裁决，consolidator 不自行建 hub。回灌 draft 页内容可进「我的实践」节，但 draft 页不得写进目标概念页 `sources:` 字段（draft 门槛，见 templates/页面格式.md）。
 
 对每页：
 

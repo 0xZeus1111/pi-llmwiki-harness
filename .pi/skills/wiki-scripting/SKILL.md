@@ -6,7 +6,7 @@ description: LLM Wiki 确定性脚本/工具契约唯一权威。跑编译收尾
 # wiki-scripting：确定性脚本契约（唯一权威）
 
 > **分层权威**：`AGENTS.md` = 意图路由与硬纪律；`templates/页面格式.md` = 页面格式；**本文件 = 脚本/工具命令契约**。角色定义（.pi/agents/*.md）只引命令名不复述参数；发现矛盾以脚本实际行为为准并回报 coordinator 修文档。命令改动只改这里，同步改角色文件的 `contracts_synced` 日期。
-> contracts_synced: 2026-12-04（+ draft 门槛 status 字段机检 + 消化队列自动触发 consolidation-queue，收尾链新增 3c）
+> contracts_synced: 2026-12-04e（队列增 hub 覆盖检查：🗂 入集建议 + 建 hub 候选节）
 
 ## 核心判断（1 行）
 
@@ -132,5 +132,5 @@ python3 scripts/wiki-lint.py --summary                        # 快速状态（�
 | `python3 scripts/log-append.py` | 带时间戳确定性 append log 条目 |
 | `python3 scripts/wiki-lint.py` | 全量健康检查，报告落盘 `wiki/health/`（矛盾检测已遮蔽代码段 mask_code，2026-12-04） |
 | `python3 scripts/claims-check.py [--json --strict]` | .claims 证据锚机检（B 阶段 2026-12-04）：file/lines/quote/page 四项完好性，口径同 apply-changelog；finish-cycle 自动带跑 |
-| `python3 scripts/consolidation-queue.py [--json]` | **消化队列自动触发**（D 触发器，2026-12-04c）：比对最近两份 health 报告 stats，占位 ▲≥10 / 孤儿 ▲≥5 / 孤儿存量≥30 任一超出 → 落盘 `wiki/health/consolidation-queue.md`（source 孤岛优先，首批≤10 页），coordinator 确认范围后直接派 consolidator；finish-cycle --lint 自动带跑，恒不阻断 |
+| `python3 scripts/consolidation-queue.py [--json]` | **消化队列自动触发**（D 触发器）：比对最近两份 health 报告 stats，占位 ▲≥10 / 孤儿 ▲≥5 / 孤儿存量≥30 任一超出 → 落盘 `wiki/health/consolidation-queue.md`（source 孤岛优先，首批≤10）；2026-12-04e 增 **hub 覆盖检查**：目录型 hub（synthesis+命名词+出站≥8且≥50%指叶子页）与孤岛 tag 宽松相交→行内 🗂 入集建议；未被覆盖 tag 聚集≥5→「建 hub 候选」节转人工；finish-cycle --lint 自动带跑，恒不阻断 |
 | draft 门槛（status 字段，2026-12-04c） | 口径见 templates/页面格式.md「全局约定：draft 门槛」：notes/ 缺省 draft，其余缺省 promoted；lint 报 `draft_citation`（编译产物 sources: 含 draft 页）；stats 新增 `orphans`/`draft_pages`/`draft_citations` 三键；promote 动作只能人工做 |
