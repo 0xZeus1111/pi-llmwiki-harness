@@ -44,7 +44,7 @@ def resolve_slug(slug):
             return p2
     # Try glob
     for md in WIKI_DIR.rglob("*.md"):
-        if ".changelog" in md.parts or "health" in md.parts:
+        if ".changelog" in md.parts or "health" in md.parts or "index-scopes" in md.parts:
             continue
         if md.stem == slug:
             return md

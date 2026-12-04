@@ -46,7 +46,7 @@ def resolve_page(page: str) -> Path | None:
         return cand.with_suffix(".md")
     stem = page.split("/")[-1]
     for p in WIKI.rglob("*.md"):
-        if ".changelog" in p.parts or "health" in p.parts:
+        if ".changelog" in p.parts or "health" in p.parts or "index-scopes" in p.parts:
             continue
         if p.stem == stem:
             return p

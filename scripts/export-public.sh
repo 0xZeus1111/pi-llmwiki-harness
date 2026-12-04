@@ -15,8 +15,9 @@ echo "=== LLM Wiki Public Export ==="
 rm -rf "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"
 
-# 2. 复制所有 wiki 文件
+# 2. 复制 wiki 文件（排除机器产物：health/ 报告含全库页面清单属私密；index-scopes/ 随下次收尾重建）
 cp -r "$WIKI_DIR"/* "$OUTPUT_DIR"/
+rm -rf "$OUTPUT_DIR"/health "$OUTPUT_DIR"/index-scopes
 
 # 3. 删除 public: false 的页面
 echo "Removing private pages..."

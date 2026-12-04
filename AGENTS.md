@@ -118,7 +118,8 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `wiki/synthesis/` | 比较、分析、综合文档 | coordinator（query 后 filed back） |
 | `wiki/index.md` | 内容目录（脚本维护） | 脚本 |
 | `wiki/health/` | lint 健康报告（不计入页数） | 脚本 |
-| `wiki/notes/` | 外部写入的低置信度工作笔记 | 外部写入者 |
+| `wiki/notes/` | 外部写入的低置信度工作笔记（缺省 draft，见页面格式全局约定） | 外部写入者 |
+| `wiki/index-scopes/` | 域内子索引视图（scope-index 机器生成，不计入页数，勿手工编辑） | 脚本 |
 | `log.md` | Append-only 活动时间线 | 脚本 |
 | `.pi/agents/` | 角色定义（pi-subagents frontmatter + 系统提示；run-role.sh 共用） | coordinator |
 | `templates/页面格式.md` | 页面格式模板唯一权威来源 | compiler/qa 写页面前必读 |
@@ -171,8 +172,8 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 4. **过时检查**：优先检查有 `review_after` 的页面；没有该字段时不因固定天数机械判旧
 5. **覆盖检查**：raw/ 中有没有未编译的源文件——口径唯一复用 `scripts/wiki-status.py` 的 `uncompiled()`（lint 已改为 import，不再各自扫描）；PDF 与已入库同名 Markdown 只计一次
 6. **格式检查**：所有 wiki 页是否符合本文件的格式约定
-7. **知识网络检查**：单源概念（脆弱）、概念页模板迁移状态、单向链接、候选概念（术语节聚合）、slug 同名冲突
-8. 报告问题并建议修复，健康报告落盘 `wiki/health/` 并与上次比较
+7. **知识网络检查**：单源概念（脆弱）、概念页模板迁移状态、单向链接、候选概念（术语节聚合）、slug 同名冲突、draft 引用门槛（`draft_citation`）
+8. 报告问题并建议修复，健康报告落盘 `wiki/health/` 并与上次比较；消化队列（含 🗂 hub 覆盖建议）/金标回归由 finish-cycle 同链带跑，异常随报告一并出
 9. 写 log
 
 页面计数和未编译源的机器口径统一由 `python3 scripts/wiki-status.py --json` 提供，任何人不得各自实现一套扫描逻辑。
@@ -232,14 +233,14 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 | 脚本 | 职责 |
 |------|------|
-| `python3 scripts/finish-cycle.py --lint --shrink` | **一条命令收尾**：check-append-compliance → apply-changelog --all → wiki-status → check-sources-shrink → wiki-lint（index/log 落表）→ bm reindex（wiki/ 语义索引增量，失败不阻断） |
+| `python3 scripts/finish-cycle.py --lint --shrink` | **一条命令收尾（十步链，详见 skill 表）**：合规校验 → changelog 落表 → 计数 → registry → scope 视图 → shrink → lint → claims（含时间判据）→ 消化队列 → 金标回归 → bm reindex；全部非阻断检查项异常只报告 |
 | `python3 scripts/wiki-lint.py --update-baseline` | 降噪基线：把当前全部问题标为已复核存量（`wiki/health/.baseline.json`）；此后报告/JSON 只把 🆕 新增计为待处理。修完一批问题后跑一次 |
 | `python3 scripts/apply-changelog.py` | 消费 changelog JSON → 逐个 index-add-source + log-append → 归档 processed/（一般不单独跑，走 finish-cycle） |
 | `python3 scripts/log-append.py` | 带时间戳确定性追加 log 条目（agent 永不手工改 log） |
 
 其余脚本（`index-add-source`/`check-append-compliance`/`wiki-status` 等）、**changelog JSON 完整 schema**、页面更新/按节读取命令——契约细节统一见 skill `.pi/skills/wiki-scripting/SKILL.md`（脚本/工具契约唯一权威；角色文件只引命令名不复述参数，改动同步其 `contracts_synced` 日期）。**index/log 永不手工 Edit。**
 
-coordinator 收尾流程：compiler 写完页面 + changelog JSON → 跑 `python3 scripts/finish-cycle.py --lint --shrink` 一条命令——内部依次：check-append-compliance（违规即中止）→ apply-changelog 消费 pending changelog → wiki-status 刷新计数 → check-sources-shrink --working 校验概念/实体页 sources 未被错误替换 → wiki-lint 落盘健康报告。**只有脚本报出新增 ERROR 或有具体语义疑问时才派 `qa`**；存量 warning 属既有基线。脚本只做确定性搬运，策展判断仍在 coordinator。
+coordinator 收尾流程：compiler 写完页面 + changelog JSON → 跑 `python3 scripts/finish-cycle.py --lint --shrink` 一条命令（内部步骤清单与参数以 skill 表为权威，不在本节复述以免漂移）。**只有脚本报出新增 ERROR 或有具体语义疑问时才派 `qa`**；存量 warning 属既有基线。脚本只做确定性搬运，策展判断仍在 coordinator；收尾输出里的 🗂 hub 入集建议可直接确认后转 consolidator 执行，「建 hub 候选」节转用户裁决。
 
 ## Token 纪律（硬规则）
 

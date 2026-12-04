@@ -33,7 +33,7 @@ WIKI = BASE / "wiki"
 SOURCES = WIKI / "sources"
 INDEX = WIKI / "index.md"
 # 这些目录/文件的机械引用不清理（health 是机器报告、index 单独处理、notes 外部写入保留）
-SKIP_DIRS = {"health", ".changelog"}
+SKIP_DIRS = {"health", ".changelog", "index-scopes"}
 SKIP_FILES = {"index.md"}
 
 COUNT_KEYS = {
