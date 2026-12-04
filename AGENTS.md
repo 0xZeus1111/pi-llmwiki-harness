@@ -241,6 +241,11 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 其余脚本（`index-add-source`/`check-append-compliance`/`wiki-status` 等）、**changelog JSON 完整 schema**、页面更新/按节读取命令——契约细节统一见 skill `.pi/skills/wiki-scripting/SKILL.md`（脚本/工具契约唯一权威；角色文件只引命令名不复述参数，改动同步其 `contracts_synced` 日期）。**index/log 永不手工 Edit。**
 
+**描述同步铁律（改脚本行为时逐个打钩）**——历史两轮 review 的漂移根源均为「A 文件复述 B 的行为，改 B 忘改 A」：
+1. 改收尾链步骤/阈值/输出字段 → 同步 `.pi/extensions/wiki-tools.ts` 对应工具 description（它注入每个会话的系统提示，是唯一无法用「见 skill」引用免疫漂移的位置）
+2. 同步 `.pi/skills/wiki-scripting/SKILL.md` 行与 `contracts_synced` 日期，受影响的 `.pi/agents/*.md` 同改
+3. 同一概念多处定义（如 hub 判据在 compiler/queue/skill 三处）须逐字一致或显式注「口径同 X」
+
 coordinator 收尾流程：compiler 写完页面 + changelog JSON → 跑 `python3 scripts/finish-cycle.py --lint --shrink` 一条命令（内部步骤清单与参数以 skill 表为权威，不在本节复述以免漂移）。**只有脚本报出新增 ERROR 或有具体语义疑问时才派 `qa`**；存量 warning 属既有基线。脚本只做确定性搬运，策展判断仍在 coordinator；收尾输出里的 🗂 hub 入集建议可直接确认后转 consolidator 执行，「建 hub 候选」节转用户裁决。
 
 ## Token 纪律（硬规则）
