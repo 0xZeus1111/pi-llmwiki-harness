@@ -215,7 +215,9 @@ def main() -> int:
         print(json.dumps({"domains": out, "unassigned": other,
                           "total_assigned": sum(out.values())}, ensure_ascii=False))
     else:
-        print(f"[scope] {len(out)} 域共 {sum(out.values())} 页，未归属 {other} → wiki/index-scopes/")
+        n_act = sum(1 for s in health if s.startswith("【拆域】") or s.startswith("【新域"))
+        print(f"[scope] {len(out)} 域共 {sum(out.values())} 页，未归属 {other} → wiki/index-scopes/"
+              + (f"｜⚠️ 词表信号 {n_act} 条待裁决（见 README 词表健康节）" if n_act else "｜词表健康 ✓"))
     return 0
 
 
