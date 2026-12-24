@@ -25,7 +25,7 @@ from datetime import datetime, date, timedelta
 from collections import defaultdict
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent.parent  # strategy_wiki root
+BASE = Path(__file__).resolve().parent.parent  # wiki root
 WIKI = BASE / "wiki"
 RAW = BASE / "raw"
 INDEX_FILE = WIKI / "index.md"
