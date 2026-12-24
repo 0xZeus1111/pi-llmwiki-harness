@@ -6,4 +6,4 @@ wiki/.changelog/processed/
 .pi/npm/
 .pi/output/
 wiki/.obsidian/
-.selftest/
+selftest-ci/
