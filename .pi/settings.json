@@ -1,5 +1,5 @@
 {
   "packages": [
-    "npm:@gotgenes/pi-subagents"
+    "npm:@gotgenes/pi-subagents@27.0.0"
   ]
 }

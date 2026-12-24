@@ -5,6 +5,7 @@
 
 ## Unreleased
 
+- 安装防错（消费者可见）：`.pi/settings.json` 的 `@gotgenes/pi-subagents` 钉版到 `@27.0.0`（原先未钉，pi 自动装最新版会在未来版本抬高 host API 要求时静默破坏新装机）；README 快速开始补 pi 版本预检与报错对照——旧版 pi（<0.99）缺 `createCodemodeExtension` 导出，首运行会报 `Failed to load extension ... is not a function`，解法为升级 pi 至 ≥1.5.2。
 - 开源装修：新增 CI（`.github/workflows/ci.yml`：shell 语法 / python 编译 / 空库冒烟 status+lint+eval / safety-guard 单测走 npm 安装布局）、issue/PR 模板、CONTRIBUTING、SECURITY、本文件。消费者无感（均为仓库治理文件，不进装机产物）。
 - README 重写：定位改为「入库时编译，补 RAG 路线三个缺口」，补个人环境实测规模（1407 页）；新增英文版 `readme_en.md` 双向互链。无行为断点。
 - GitHub About/Topics 更新（仓库设置，不在 git 内）。

@@ -93,12 +93,20 @@ wiki 页面就是普通的 Markdown 文件。你可以把它们作为语料，�
 
 ## 快速开始
 
-前提：pi ≥1.5.2（`npm install -g --ignore-scripts @earendil-works/pi-coding-agent`），node ≥22。
+前提：**pi ≥1.5.2**，node ≥22。装完先核对一下，别用旧版：
+
+```bash
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
+pi --version   # 必须 ≥1.5.2；已装过但太旧用 `pi update` 升级
+```
+
+> 为什么卡这条线：项目依赖 `@gotgenes/pi-subagents`（`.pi/settings.json` 已钉版本），它在运行时从 pi 宿主取 `createCodemodeExtension` 等 API，**这些只在 pi ≥0.99 才导出**。在旧 pi 上首次运行会崩，报错长得完全看不出是版本问题：`Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function`——遇到这句就是 pi 太旧，升级到 ≥1.5.2 即可。
 
 ```bash
 # 1. fork 本仓库并 clone
 git clone <你的 fork> my-wiki && cd my-wiki && pi
 #    pi 首次在本项目运行时，会询问是否信任本地资源（非交互场景用 pi -a）
+#    受信任后 pi 按 .pi/settings.json 自动把 pi-subagents 装进 .pi/npm/（已 gitignore）
 
 # 2. 把第一篇文章放进 raw/，对 agent 说"编译这个"，或直接用 /ingest
 ```
