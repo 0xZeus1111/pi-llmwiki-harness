@@ -5,6 +5,7 @@
 
 ## Unreleased
 
+- 子代理两代包迁移（消费者可见断点）：`.pi/settings.json` 从 `npm:@gotgenes/pi-subagents@27.0.0` 改为 `npm:pi-subagents@0.91.0`（作者 nicobailon，需 Pi ≥1.2.0，钉版口径不变）。三个行为断点：① 角色文件 frontmatter `prompt_mode`→`systemPromptMode`，且 **`name` 为必填**——缺 `name`/`description` 的角色被静默跳过、不进任何诊断（实测最危险的坑）；② 派发默认后台（本回合要结果用 `subagent_wait`），前台子代理（`async: false`）不加载 ambient extensions，角色 `tools:` 声明的 `wiki_*` 会缺失；③ 工具面从单个 `subagent` 工具变九工具（subagent / agents / status / steer / resume / stop / wait / reply / workflow），`subagent_type` 参数废弃，改用 `{agent, task}` / `tasks[]` 扇出。fork 用户：本仓库已随迁 `.pi/agents/*.md`、`.pi/prompts/*`、AGENTS.md、run-role.sh；`.pi/npm/node_modules/@gotgenes/` 残留目录不删也不会被加载。README 同名包警示随迁改写（正确包名现即为 `pi-subagents`）。
 - 安装防错（消费者可见）：`.pi/settings.json` 的 `@gotgenes/pi-subagents` 钉版到 `@27.0.0`（原先未钉，pi 自动装最新版会在未来版本抬高 host API 要求时静默破坏新装机）；README 快速开始补 pi 版本预检与报错对照——旧版 pi（<0.99）缺 `createCodemodeExtension` 导出，首运行会报 `Failed to load extension ... is not a function`，解法为升级 pi 至 ≥1.5.2。
 - 安装防错补充：node 前置从「≥22」收紧为「≥22.19」（pi 0.75+ 硬要求，否则 `pi update --self` 被拒，旧 pi + 新包必现上述崩溃），README 补 nvm 用户升级 node 后需重装 pi 的说明；另标注 npm 上存在同名不同作者的 `pi-subagents` 包（非 `@gotgenes/` 作用域），手动 `npm i -g` 误装也会被 pi 加载并报同类错误，解法 `npm uninstall -g pi-subagents`。
 - 开源装修：新增 CI（`.github/workflows/ci.yml`：shell 语法 / python 编译 / 空库冒烟 status+lint+eval / safety-guard 单测走 npm 安装布局）、issue/PR 模板、CONTRIBUTING、SECURITY、本文件。消费者无感（均为仓库治理文件，不进装机产物）。

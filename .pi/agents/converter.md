@@ -1,6 +1,7 @@
 ---
 description: 格式转换：EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游）
-prompt_mode: replace
+name: converter
+systemPromptMode: replace
 tools: read, bash, write, edit
 contracts_synced: 2026-12-09
 ---

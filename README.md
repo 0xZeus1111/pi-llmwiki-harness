@@ -107,9 +107,9 @@ nvm install 22 && nvm alias default 22   # 拿最新 22.x（≥22.19）
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
 ```
 
-> 为什么卡这条线：项目依赖 `@gotgenes/pi-subagents`（`.pi/settings.json` 已钉版本，首次信任项目后由 pi 自动安装），它在运行时从 pi 宿主取 `createCodemodeExtension` 等 API，**这些只在 pi ≥0.99 才导出**。在旧 pi 上首次运行会崩，报错长得完全看不出是版本问题：`Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function`——遇到这句就是 pi 太旧，按上面两步升级 node 和 pi 即可。
+> 为什么卡这条线：项目依赖 `pi-subagents@0.91.0`（作者 nicobailon，`.pi/settings.json` 已钉版本，首次信任项目后由 pi 自动安装），其 peerDependencies 要求 **Pi ≥1.2.0**。在旧 pi 上首次运行会崩，报错长得完全看不出是版本问题：`Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function`——遇到这句就是 pi 太旧，按上面两步升级 node 和 pi 即可。
 >
-> 另注意：**不要手动 `npm install -g pi-subagents`**。npm 上有个同名但不同作者的包 `pi-subagents`（非 `@gotgenes/` 作用域），也会被 pi 加载并报同类错误；本仓库的子代理扩展只由 `.pi/settings.json` 声明、pi 自动装到 `.pi/npm/`。如果见过这句报错：`Failed to load extension "…/lib/node_modules/pi-subagents/bundle/index.js"`，用 `npm uninstall -g pi-subagents` 卸掉误装的同名包。
+> 另注意：**不要手动 `npm install -g` 子代理扩展**。本仓库的子代理扩展只由 `.pi/settings.json` 声明、pi 自动装到 `.pi/npm/`（已 gitignore）。如果见过这句报错：`Failed to load extension "…/lib/node_modules/pi-subagents/bundle/index.js"`，是全局误装了一份，用 `npm uninstall -g pi-subagents` 卸掉即可。曾 fork 自旧版模板（2026-12-24 前，当时用 `@gotgenes/pi-subagents`）的用户：拉取更新后角色文件需补 `name` 字段（见 CHANGELOG），`.pi/npm/node_modules/@gotgenes/` 残留目录不删也不会被加载。
 
 ```bash
 # 1. fork 本仓库并 clone

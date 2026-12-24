@@ -5,12 +5,12 @@
 #   --append-system-prompt  角色提示词追加到默认系统提示（保留 pi 工具使用指引；
 #                           如需完全接管提示词改用 --system-prompt）
 #   -a                      信任项目本地文件（headless 无法响应信任弹窗；本项目为用户自有）
-# 隔离会话/并行子代理的完整替代：pi install @gotgenes/pi-subagents
+# 隔离会话/并行子代理的完整替代：pi install -l npm:pi-subagents@0.91.0（本项目已钉版安装）
 #
-# 用法: scripts/run-role.sh <compiler|qa|converter|batch-compiler> "<任务描述>"
+# 用法: scripts/run-role.sh <compiler|qa|converter|batch-compiler|consolidator> "<任务描述>"
 set -euo pipefail
 
-ROLE="${1:?用法: run-role.sh <role> <task>  (role: compiler|qa|converter|batch-compiler)}"
+ROLE="${1:?用法: run-role.sh <role> <task>  (role: compiler|qa|converter|batch-compiler|consolidator)}"
 TASK="${2:?缺少任务描述}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROMPT_FILE="$ROOT/.pi/agents/${ROLE}.md"

@@ -107,9 +107,9 @@ nvm install 22 && nvm alias default 22   # get latest 22.x (≥22.19)
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
 ```
 
-> Why this floor: the project depends on `@gotgenes/pi-subagents` (version-pinned in `.pi/settings.json`, auto-installed by pi once the project is trusted). It reads `createCodemodeExtension` and other APIs from the pi host at runtime, and **these are only exported by pi ≥0.99**. On an older pi the first run crashes with an error that gives no hint of the real cause: `Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function` — upgrade node and pi as above.
+> Why this floor: the project depends on `pi-subagents@0.91.0` (by Nico Bailon; version-pinned in `.pi/settings.json`, auto-installed by pi once the project is trusted), whose peerDependencies require **Pi ≥1.2.0**. On an older pi the first run crashes with an error that gives no hint of the real cause: `Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function` — upgrade node and pi as above.
 >
-> Also: **do not `npm install -g pi-subagents` manually**. An unrelated same-named package `pi-subagents` (not under the `@gotgenes/` scope) exists on npm; if installed, pi loads it too and reports the same class of error (`Failed to load extension "…/lib/node_modules/pi-subagents/bundle/index.js"`). Remove it with `npm uninstall -g pi-subagents`.
+> Also: **do not `npm install -g` the subagent extension manually**. It is declared only in `.pi/settings.json` and pi installs it into `.pi/npm/` (gitignored). If you see `Failed to load extension "…/lib/node_modules/pi-subagents/bundle/index.js"`, a global copy is being picked up — remove it with `npm uninstall -g pi-subagents`. If you forked this template before 2026-12-24 (when it used `@gotgenes/pi-subagents`): after pulling, your role files need a `name` field (see CHANGELOG); a leftover `.pi/npm/node_modules/@gotgenes/` directory is harmless — it won't be loaded.
 
 ```bash
 # 1. Fork this repo and clone it

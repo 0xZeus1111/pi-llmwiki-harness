@@ -1,6 +1,7 @@
 ---
 description: 消化回灌：孤岛页/交付纪要的方法主张 → 概念页「我的实践」（sleep-time consolidation 四阶段，SWS 已启用）
-prompt_mode: replace
+name: consolidator
+systemPromptMode: replace
 tools: read, bash, write, wiki_status, wiki_lookup, wiki_query
 contracts_synced: 2026-12-09
 ---

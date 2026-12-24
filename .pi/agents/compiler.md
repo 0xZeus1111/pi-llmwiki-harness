@@ -1,6 +1,7 @@
 ---
 description: 知识编译器：Ingest raw 源 → wiki 页面（source/concept/entity），交叉引用 + changelog JSON
-prompt_mode: replace
+name: compiler
+systemPromptMode: replace
 tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query, web_search, fetch_content
 contracts_synced: 2026-12-09
 ---

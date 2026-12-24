@@ -202,7 +202,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 ## Batch Ingest（批量编译）
 
-用户要求批量导入外部文件夹/vault 时，委派 `batch-compiler` subagent（执行细节见 `.pi/agents/batch-compiler.md`）。**batch-compiler 不自委派 compiler**（pi-subagents 递归护栏对子代理强制移除 `subagent` 工具）：它负责扫描、筛选、复制进 raw/books/（safety-guard 入库白名单，写 raw/ 根/raw/assets/ 会被拦）、分批分组，把每批编译清单（文件列表 + 同组上下文 + 重点指示）交回 coordinator，**由 coordinator 逐个委派 `compiler`**（可并行）。coordinator 把关三个契约：
+用户要求批量导入外部文件夹/vault 时，委派 `batch-compiler` subagent（执行细节见 `.pi/agents/batch-compiler.md`）。**batch-compiler 不自委派 compiler**（pi-subagents 护栏：子代理默认拿不到九 subagent 工具，除非显式 `allowNestedSubagents: true` 或 tools 声明 `subagent`——本仓角色文件两者皆未设）：它负责扫描、筛选、复制进 raw/books/（safety-guard 入库白名单，写 raw/ 根/raw/assets/ 会被拦）、分批分组，把每批编译清单（文件列表 + 同组上下文 + 重点指示）交回 coordinator，**由 coordinator 逐个委派 `compiler`**（可并行）。coordinator 把关三个契约：
 
 - **分批与合并**：>15 个文件分 10-15 个/批；同一作者/系列或共享 ≥5 页的多个源合并为单 compiler 任务（上限 2-3 源/pass）
 - **格式管道**：`.md`/`.txt` 直编译；`.pdf` 走 `pdf2md.sh` 预览 → `converter` 修复；`.epub`/`.docx` 先经 `converter` 转 md 入 `raw/books/`；图片用 vision 描述
@@ -218,9 +218,9 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 | `consolidator` | 消化回灌：孤岛页方法主张 → 概念页「我的实践」（SWS 已启用；其余三阶段只报告不落盘） | 无新源但 wiki 有消化欠账（孤岛页/占位节/孤链） |
 | `converter` | 格式转换 | EPUB/PDF/DOCX → 干净 md 入库 raw/books/（compiler 上游） |
 
-角色定义在 `.pi/agents/<role>.md`（frontmatter 声明描述/工具/prompt_mode，正文即系统提示）。派发方式：
+角色定义在 `.pi/agents/<role>.md`（frontmatter 声明 name/描述/工具/systemPromptMode——缺 name 或 description 会被静默跳过、不进 diagnostics，实测坑；正文即系统提示）。派发方式：
 
-- **A（主路径，已安装）**：`@gotgenes/pi-subagents` 扩展——LLM 用 `subagent` 工具派发（`subagent_type` 即文件名），隔离会话、并行（默认并发 4）、支持后台与中途 steering
+- **A（主路径，已安装）**：`npm:pi-subagents@0.91.0`（nicobailon，钉版项目包，需 Pi ≥1.2.0）——LLM 用九工具派发：`subagent({agent, task})` 单个、`subagent({tasks: [{agent, task}]})` 并行扇出（并发上限 `globalConcurrencyLimit` 可配）、`subagent_wait` 取结果、`subagent_steer` 中途转向、`subagent_status`/`subagent_resume`/`subagent_reply`/`subagent_stop`/`subagent_agents`/`subagent_workflow` 管理与编排；隔离会话，**默认后台**（omitted `async` 即后台，本回合要结果用 `subagent_wait`）——⚠️ 前台子代理（`async: false`）不加载 ambient extensions，角色 `tools:` 里的 `wiki_*` 会缺失，派发角色一律保持默认后台
 - **B（headless 备用）**：`scripts/run-role.sh <role> "<任务>"`——非交互 pi + `--append-system-prompt`（自动剥离 frontmatter、清理 ANTHROPIC_* 环境变量），串行
 
 你（主 agent / coordinator）负责：
