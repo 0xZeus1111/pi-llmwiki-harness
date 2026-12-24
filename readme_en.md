@@ -93,7 +93,23 @@ Questions (`/query`) feed back into the base too: the agent finds related pages 
 
 ## Quick start
 
-Prerequisites: pi ≥1.5.2 (`npm install -g --ignore-scripts @earendil-works/pi-coding-agent`), node ≥22.
+Prerequisites: **pi ≥1.5.2, node ≥22.19** (a hard requirement of pi 0.75+ — on node 22.0–22.18 `pi update` refuses to update pi itself, leaving you stuck on an old pi):
+
+```bash
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
+pi --version   # must be ≥1.5.2; if already installed but old, run pi update --self
+```
+
+If you use nvm, note that global packages live per node version — after upgrading node, reinstall pi under the new version:
+
+```bash
+nvm install 22 && nvm alias default 22   # get latest 22.x (≥22.19)
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
+```
+
+> Why this floor: the project depends on `@gotgenes/pi-subagents` (version-pinned in `.pi/settings.json`, auto-installed by pi once the project is trusted). It reads `createCodemodeExtension` and other APIs from the pi host at runtime, and **these are only exported by pi ≥0.99**. On an older pi the first run crashes with an error that gives no hint of the real cause: `Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function` — upgrade node and pi as above.
+>
+> Also: **do not `npm install -g pi-subagents` manually**. An unrelated same-named package `pi-subagents` (not under the `@gotgenes/` scope) exists on npm; if installed, pi loads it too and reports the same class of error (`Failed to load extension "…/lib/node_modules/pi-subagents/bundle/index.js"`). Remove it with `npm uninstall -g pi-subagents`.
 
 ```bash
 # 1. Fork this repo and clone it

@@ -93,14 +93,23 @@ wiki 页面就是普通的 Markdown 文件。你可以把它们作为语料，�
 
 ## 快速开始
 
-前提：**pi ≥1.5.2**，node ≥22。装完先核对一下，别用旧版：
+前提：**pi ≥1.5.2，node ≥22.19**（pi 0.75+ 的硬要求，node 22.0–22.18 会让 `pi update` 拒绝升级 pi 自身），pi 用 npm 装：
 
 ```bash
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
-pi --version   # 必须 ≥1.5.2；已装过但太旧用 `pi update` 升级
+pi --version   # 必须 ≥1.5.2；已装过但太旧用 `pi update --self` 升级
 ```
 
-> 为什么卡这条线：项目依赖 `@gotgenes/pi-subagents`（`.pi/settings.json` 已钉版本），它在运行时从 pi 宿主取 `createCodemodeExtension` 等 API，**这些只在 pi ≥0.99 才导出**。在旧 pi 上首次运行会崩，报错长得完全看不出是版本问题：`Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function`——遇到这句就是 pi 太旧，升级到 ≥1.5.2 即可。
+用 nvm 的话注意：全局包是**每个 node 版本各一份**，升级 node 后需在新版本下重装 pi：
+
+```bash
+nvm install 22 && nvm alias default 22   # 拿最新 22.x（≥22.19）
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest
+```
+
+> 为什么卡这条线：项目依赖 `@gotgenes/pi-subagents`（`.pi/settings.json` 已钉版本，首次信任项目后由 pi 自动安装），它在运行时从 pi 宿主取 `createCodemodeExtension` 等 API，**这些只在 pi ≥0.99 才导出**。在旧 pi 上首次运行会崩，报错长得完全看不出是版本问题：`Failed to load extension ... (0, _piCodingAgent.createCodemodeExtension) is not a function`——遇到这句就是 pi 太旧，按上面两步升级 node 和 pi 即可。
+>
+> 另注意：**不要手动 `npm install -g pi-subagents`**。npm 上有个同名但不同作者的包 `pi-subagents`（非 `@gotgenes/` 作用域），也会被 pi 加载并报同类错误；本仓库的子代理扩展只由 `.pi/settings.json` 声明、pi 自动装到 `.pi/npm/`。如果见过这句报错：`Failed to load extension "…/lib/node_modules/pi-subagents/bundle/index.js"`，用 `npm uninstall -g pi-subagents` 卸掉误装的同名包。
 
 ```bash
 # 1. fork 本仓库并 clone
