@@ -294,7 +294,7 @@ def add_entity_row(slug: str, etype: str, summary: str,
 
 def add_note_row(slug: str, index_path: Path = INDEX, dry_run: bool = False) -> str:
     """注册 notes 页到 index Notes 表（行格式：| [[slug]] | 来源 | 日期 | 标签 |）。"""
-    hits = [p for p in (BASE / "wiki" / "notes").rglob("*.md") if p.stem == slug]
+    hits = [p for d in ("notes", "observations") for p in (BASE / "wiki" / d).rglob("*.md") if p.stem == slug]
     if not hits:
         print(f"Error: notes 页未找到: {slug}", file=sys.stderr)
         raise SystemExit(1)

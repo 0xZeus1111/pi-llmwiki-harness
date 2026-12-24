@@ -1,8 +1,7 @@
 // scripts/test-safety-guard.mts — blockReasonForBash 回归测试（2026-12-04 误拦修复）
-// 运行（需要能解析 @earendil-works/pi-coding-agent）：
-//   D=$(mktemp -d) && ln -s ~/.pi/agent/install/releases/1.7.0/node_modules "$D/node_modules"
-//   cp .pi/extensions/safety-guard.ts scripts/test-safety-guard.mts "$D/"
-//   node --experimental-strip-types "$D/test-safety-guard.mts"
+// 运行（唯一入口，finish-cycle 非阻断步骤自动带跑；勿手工复制粘贴跑裸路径——
+//   本文件的 ./safety-guard.ts 相对导入由 run-selftest.sh 的复制布局满足）：
+//   bash scripts/run-selftest.sh
 import { blockReasonForBash } from "./safety-guard.ts";
 
 const cases: [string, boolean][] = [

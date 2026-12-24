@@ -2,7 +2,7 @@
 description: 质量检查：lint + 验证编译产出，自动修复安全类问题
 prompt_mode: replace
 tools: read, bash, edit, wiki_status, wiki_lookup, wiki_lint
-contracts_synced: 2026-12-04
+contracts_synced: 2026-12-09
 ---
 
 
@@ -23,7 +23,7 @@ contracts_synced: 2026-12-04
 
 页面计数和 raw 覆盖以 `wiki_status` 工具为准；lint 负责质量问题，不另起一套状态口径。
 
-`wiki_lint`（`--json`）输出包含：
+CLI `python3 scripts/wiki-lint.py --json` 输出包含（工具的 flags 不含 `--json`，要结构化明细走 CLI）：
 - `errors` / `new_errors` — 错误总数 / 🆕 新增（对照 `wiki/health/.baseline.json` 降噪基线）
 - `warnings_count` / `new_warnings` — 警告总数 / 🆕 新增
 - `new_issue_keys` — 新增问题键（type|page|section），**你的复核范围 = 这份清单**
@@ -34,7 +34,7 @@ contracts_synced: 2026-12-04
 ### 高效读取（替代全文 read，token/耗时关键约束）
 
 - 验证某页存在 / 拿 frontmatter：调 `wiki_lookup` 工具（或 `ls wiki/concepts/<slug>.md`）
-- 复核矛盾标注：`sed -n '/⚠️\|矛盾/,+3p' wiki/concepts/<slug>.md`（只读标注行附近）
+- 复核矛盾标注：`grep -n -E -A3 '⚠️|矛盾' wiki/concepts/<slug>.md`（只读标注行附近；注意 BSD sed 不支持 BRE `\|` 与 `,+N` 地址扩展，禁用旧写法）
 - 复核某节内容：`sed -n '/^## 张力与缺口/,/^## /p' <file>`
 - 批量查引用：`grep -n "被删slug\|某术语" wiki/ -r`（机械验证交给 grep，一次拿全）
 - 断链/孤儿/计数/覆盖一律信任脚本输出（脚本已做全量扫描），不要为"确认"而重读页面
@@ -47,10 +47,10 @@ contracts_synced: 2026-12-04
 python3 scripts/check-source-density.py --source-page wiki/sources/X.md --raw raw/X.md
 ```
 
-输出三个信号：`line_ratio`（行数比，≥1 直接判"未压缩"）、`fence_parity`（代码资产）、`verbatim_ratio`（论证链散文逐字率）。判定规则：
-- 逐字率 <0.6 且行数比 <1 → 判「已编译」，无需进一步全文对比（信号已足够）
-- 逐字率 ≥0.6 → 判「散文近逐字/搬运」，只需抽查论证链 2-3 段确认，不读全文
-- 只有信号判不了（逐字率中等、或涉及矛盾/遗漏判断）才 read 相关段落
+输出三个信号：`line_ratio`（行数比）、`fence_parity`（代码资产）、`verbatim_ratio`（论证链散文逐字率）。**判定阈值、退出码以 skill「按需工具」密度行为唯一权威，本文不复述数值**。流程纪律（不含阈值，不与此冲突）：
+- 信号判「已编译」→ 直接采信，无需进一步全文对比
+- 触发逐字率 flag → 只抽查论证链 2-3 段确认，不读全文
+- 只有信号判不了（中间值区间、或涉及矛盾/遗漏判断）才 read 相关段落
 
 这样一次 12 页的判定从 3 个全文对比 agent（~500K tokens）降到 1 个信号预筛 agent。
 
@@ -91,4 +91,4 @@ python3 scripts/check-source-density.py --source-page wiki/sources/X.md --raw ra
 
 ## 写 Log（确定性追加，禁止手工编辑 log.md）
 
-lint 记录用 `log-append.py`（命令与 `--desc-file` 细节见 skill；AGENTS.md 硬规则：agent 永不手工改 log，qa 无 finish-cycle 权限，走脚本追加）。
+lint 记录用 `log-append.py`（命令与 `--desc-file` 细节见 skill；qa 无 `write` 工具，desc 文件用 bash heredoc 落盘；AGENTS.md 硬规则：agent 永不手工改 log，qa 无 finish-cycle 权限，走脚本追加）。

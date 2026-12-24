@@ -41,17 +41,21 @@ DOMAINS: dict[str, list[str]] = {
                    "稳定币原生"],
     "Solana与多链技术": ["Solana", "Anchor", "PDA", "SVM", "Move", "Aptos", "Sui",
                           "多链", "跨链"],
+    "支付与发卡系统（Sykka）": ["支付系统", "Sykka", "VCC", "虚拟信用卡", "卡组织", "收单",
+                          "四方模式", "清算结算", "清算", "拒付", "Chargeback", "跨境支付",
+                          "账务系统", "RTGS", "TCSP", "支付"],
     "钱包与密码学": ["钱包", "MPC", "MPC钱包", "嵌入式钱包", "无私钥", "passkey", "TEE",
-                     "secp256k1", "门限签名", "WebAuthn", "交易所安全", "稳定币", "支付"],
+                     "secp256k1", "门限签名", "WebAuthn", "交易所安全", "稳定币", "账户抽象", "秘密分享"],
     "TapeOut与链上计算": ["TapeOut", "网表协议", "BEP-652", "LATCH", "REF", "链上计算",
                           "ecrecover", "电路设计"],
     "AI战略与Agent": ["ai战略", "agent架构", "LLM", "上下文工程", "上下文压缩", "token",
                       "agent", "AI", "claude-code", "pi", "多agent系统", "autoresearch",
                       "认知表现", "AI编程"],
     "技术面试与后端": ["面试", "求职", "金融科技工程", "钱包后端", "MySQL", "Redis",
-                       "Kafka", "分布式", "系统设计", "高并发"],
+                       "Kafka", "分布式", "系统设计", "高并发", "软件架构", "垃圾回收",
+                       "整洁架构", "设计模式", "JVM"],
     "内容与写作管线": ["公众号", "公众号文章", "写作", "声纹卡", "内容管线", "科普",
-                       "内化输出", "待发布"],
+                       "内化输出", "待发布", "ai内容", "平台治理"],
     "创业与管理心法": ["创业", "团队", "管理", "销售", "招聘", "职场", "Lazycat",
                        "lazycat", "廖桐浪", "心境", "心法"],
 }
@@ -168,6 +172,7 @@ def main() -> int:
     other = len(still)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    SUM_DIR = OUT_DIR / "域摘要"  # consolidator 维护；存在则注入视图头部，重生成不覆盖
     today = date.today().isoformat()
     out = {}
     for d, plist in assigned.items():
@@ -176,8 +181,13 @@ def main() -> int:
         lines = ["---", "type: machine-report", f"generated: {today}",
                  "generated_by: scope-index.py", "---", "",
                  f"# 域内索引：{d}", "",
-                 f"> 共 {len(plist)} 页。机器生成，勿手工编辑；口径 = frontmatter tags 命中本域词表。",
+                 f"> 共 {len(plist)} 页。机器生成，勿手工编辑（域摘要除外，源文件见 域摘要/{d}.md）；口径 = frontmatter tags 命中本域词表。",
                  "> 导航：域内检索用 `wiki_query`/`wiki-registry.py query`，本页只做目录。", ""]
+        sum_path = SUM_DIR / f"{d}.md"
+        if sum_path.exists():
+            block = sum_path.read_text(encoding="utf-8").strip()
+            if block:
+                lines += ["## 域摘要", "", block, "", "---", ""]
         by_type: dict[str, list[dict]] = {}
         for p in plist:
             by_type.setdefault(p.get("type", "other"), []).append(p)

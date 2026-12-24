@@ -89,7 +89,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 ### Layer 1: Raw Sources（`raw/`）
 - **不可变**。你永远不修改 raw/ 中的任何文件
 - 包含：文章、论文、笔记、Obsidian Web Clipper 抓取、图片
-- `raw/assets/` 存放本地下载的图片和附件；`raw/books/` 存放转换后的书籍 md
+- `raw/assets/` 存放本地下载的图片和附件；`raw/books/` 存放转换后的书籍 md 与批量入库的外部源（含 `books/assets/`，safety-guard 唯一入库允许区）
 - 这是事实来源（source of truth）
 
 ### Layer 2: Wiki（`wiki/`）
@@ -145,7 +145,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
    - 在 `wiki/entities/` 创建或更新相关实体页
    - 检查是否与已有页面存在**矛盾**——如有，显式标注（并反映到「张力与缺口」）
    - 添加 `[[wikilinks]]` 交叉引用
-5. **返回变更清单**：列出新增/修改/删除的页面、建议的 index 条目和 log 条目；**同时写一份 changelog JSON 到 `wiki/.changelog/<slug>.json`**（契约见下方「确定性脚本」节），供 coordinator 用 `scripts/apply-changelog.py` 确定性落 index/log
+5. **返回变更清单**：列出新增/修改/删除的页面（index/log 条目由收尾脚本从 changelog JSON 确定性生成，不在返回值手工附带）；**同时写一份 changelog JSON 到 `wiki/.changelog/<slug>.json`**（契约见下方「确定性脚本」节），供 coordinator 用 `scripts/apply-changelog.py` 确定性落 index/log
 
 一个源文件通常触及 **5-15 个已有 wiki 页**。不要只创建源摘要就停——交叉引用和综合更新才是核心价值。对已有概念/实体页的确定性改动（touch/add-source/add-link/append-to）经 changelog `operations` 声明、收尾串行重放（契约见 skill），并行批次不直接抢写同一页。
 
@@ -202,7 +202,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 ## Batch Ingest（批量编译）
 
-用户要求批量导入外部文件夹/vault 时，委派 `batch-compiler` subagent（执行细节见 `.pi/agents/batch-compiler.md`）。**batch-compiler 不自委派 compiler**（pi-subagents 递归护栏对子代理强制移除 `subagent` 工具）：它负责扫描、筛选、复制进 raw/、分批分组，把每批编译清单（文件列表 + 同组上下文 + 重点指示）交回 coordinator，**由 coordinator 逐个委派 `compiler`**（可并行）。coordinator 把关三个契约：
+用户要求批量导入外部文件夹/vault 时，委派 `batch-compiler` subagent（执行细节见 `.pi/agents/batch-compiler.md`）。**batch-compiler 不自委派 compiler**（pi-subagents 递归护栏对子代理强制移除 `subagent` 工具）：它负责扫描、筛选、复制进 raw/books/（safety-guard 入库白名单，写 raw/ 根/raw/assets/ 会被拦）、分批分组，把每批编译清单（文件列表 + 同组上下文 + 重点指示）交回 coordinator，**由 coordinator 逐个委派 `compiler`**（可并行）。coordinator 把关三个契约：
 
 - **分批与合并**：>15 个文件分 10-15 个/批；同一作者/系列或共享 ≥5 页的多个源合并为单 compiler 任务（上限 2-3 源/pass）
 - **格式管道**：`.md`/`.txt` 直编译；`.pdf` 走 `pdf2md.sh` 预览 → `converter` 修复；`.epub`/`.docx` 先经 `converter` 转 md 入 `raw/books/`；图片用 vision 描述
@@ -234,7 +234,7 @@ Layer 1: RAW SOURCES（raw/ 目录，不可变）
 
 | 脚本 | 职责 |
 |------|------|
-| `python3 scripts/finish-cycle.py --lint --shrink` | **一条命令收尾（十步链，详见 skill 表）**：合规校验 → changelog 落表 → 计数 → registry → scope 视图 → shrink → lint → claims（含时间判据）→ 消化队列 → 金标回归 → bm reindex；全部非阻断检查项异常只报告 |
+| `python3 scripts/finish-cycle.py --lint --shrink` | **一条命令收尾（十二步链，详见 skill 表）**：safety-guard 单测（非阻断，fail-visible）→ 合规校验 → changelog 落表 → 计数 → registry → scope 视图 → shrink → lint → claims（含时间判据）→ 消化队列 → 金标回归 → bm reindex；全部非阻断检查项异常只报告（执行失败/结果未知同样喊出，不当通过） |
 | `python3 scripts/wiki-lint.py --update-baseline` | 降噪基线：把当前全部问题标为已复核存量（`wiki/health/.baseline.json`）；此后报告/JSON 只把 🆕 新增计为待处理。修完一批问题后跑一次 |
 | `python3 scripts/apply-changelog.py` | 消费 changelog JSON → 逐个 index-add-source + log-append → 归档 processed/（一般不单独跑，走 finish-cycle） |
 | `python3 scripts/log-append.py` | 带时间戳确定性追加 log 条目（agent 永不手工改 log） |

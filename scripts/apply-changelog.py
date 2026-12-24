@@ -7,7 +7,7 @@ wiki/.changelog/，coordinator 跑本脚本完成 index 行 + log 条目的确�
 
 changelog JSON 契约（compiler 每次 ingest 末尾产出）：
 {
-  "operation": "ingest",                  // ingest / query / lint / batch / update / "query → synthesis"
+  "operation": "ingest",                  // ingest / query / lint / batch / update / consolidate / "query → synthesis"（合法值清单权威：skill changelog 契约）
   "theme": "编译 Mark Erikson 系列两篇",    // log 条目主题
   "description": "……",                     // log 条目描述（一句话）
   "when": "2026-10-09 15:31",              // 可选，默认取 apply 时刻

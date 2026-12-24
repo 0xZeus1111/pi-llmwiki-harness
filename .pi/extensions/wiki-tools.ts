@@ -109,7 +109,7 @@ export default function (pi: ExtensionAPI) {
     name: "wiki_finish_cycle",
     label: "Wiki Finish Cycle",
     description:
-      "编译收尾一条命令：append 合规 → changelog 落表(operations 重放) → 计数 → registry → scope 域视图 → sources-shrink → lint(新增/存量) → claims 机检+时间判据 → 消化队列(含 hub 覆盖建议) → 金标回归 → bm reindex；非阻断项异常只报告。compiler 写完页面 + changelog JSON 后必须调用。",
+      "编译收尾一条命令：safety-guard 单测(非阻断,fail-visible) → append 合规 → changelog 落表(operations 重放) → 计数 → registry → scope 域视图 → sources-shrink → lint(新增/存量) → claims 机检+时间判据 → 消化队列(含 hub 覆盖建议) → 金标回归 → bm reindex；非阻断项异常只报告（执行失败/结果未知也会喊，不当通过）。compiler 写完页面 + changelog JSON 后必须调用。",
     promptSnippet: "编译收尾全包（changelog 落表 + lint）",
     promptGuidelines: [
       "任何 ingest/batch 写盘后，收尾只调 wiki_finish_cycle 一次；index.md 与 log.md 永不手工编辑。",

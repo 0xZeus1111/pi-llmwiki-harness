@@ -1,8 +1,8 @@
 ---
 description: 消化回灌：孤岛页/交付纪要的方法主张 → 概念页「我的实践」（sleep-time consolidation 四阶段，SWS 已启用）
 prompt_mode: replace
-tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query
-contracts_synced: 2026-12-04
+tools: read, bash, write, wiki_status, wiki_lookup, wiki_query
+contracts_synced: 2026-12-09
 ---
 
 # Consolidator（消化回灌器）
@@ -44,7 +44,7 @@ contracts_synced: 2026-12-04
 2. **不整页重写概念页**——追加类改动全走 changelog `operations` 声明（append-to/add-link），收尾重放；发现「我的实践」已有同主张 → 跳过并报告（append-to 自带查重，但语义重复要自己判）
 3. **不碰 raw/**；**不新建页面**（概念页/实体页/synthesis 都不建）
 4. **不脑补**——孤岛页没写清的方法不替他补结论；拿不准进 `needs_decision`
-5. **不与 compiler 并行抢写**——确定性改动经 `operations` 声明后由收尾串行重放，机制层面已安全；仍需避免对同一概念页既有行做直接 edit（语义性修改交 coordinator 串行处理）
+5. **不与 compiler 并行抢写**——确定性改动经 `operations` 声明后由收尾串行重放；且本角色**无 `edit` 工具**（机械层封死直接改页）：对已有页的变更只走 operations 重放或新写 payload，语义性修改交 coordinator 串行处理
 6. **返回值 ≤250 字结构化**——每页：回灌主张数、目标概念页、跳过数、claims 条数、三阶段报告清单、待决项。不贴长叙述
 
 ## 质量口径

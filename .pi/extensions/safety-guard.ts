@@ -97,5 +97,5 @@ export default function (pi: ExtensionAPI) {
   });
 }
 
-// 单测运行方式（node ≥22，需能解析 @earendil-works/pi-coding-agent 类型包）：
-//   node --experimental-strip-types scripts/test-safety-guard.mts
+// 单测运行方式（唯一入口，finish-cycle 自动带跑；node ≥22）：
+//   bash scripts/run-selftest.sh

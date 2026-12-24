@@ -2,7 +2,7 @@
 
 以 **pi（earendil-works/pi）为唯一运行时**的知识编译框架：`raw/` = 源代码，agent = 编译器，`wiki/` = 编译产物，lint = 测试，query = 运行时。三层架构与全部流程纪律定义在 `AGENTS.md`（pi 自动加载进系统提示）。
 
-> v1 是 Claude Code 版（`~/Downloads/strategy_wiki`，1124 页仍在那边运行）；本目录是同一套流程的 pi 原生重构。
+> v1 是 Claude Code 版（`~/Downloads/strategy_wiki`，1124 页已于 2026-11-20 **全量迁入本仓库**，那边保留为历史存档）；本目录是同一套流程的 pi 原生重构。
 
 ## 快速开始
 
@@ -76,15 +76,14 @@ pi-llmwiki/
 
 **模型配置**：`~/.pi/agent/settings.json` 设 `defaultModel: cc-switch-packy-code/deepseek-v4-flash`（PackyCode 网关，anthropic-messages 协议）。坑：shell 里 Claude Code 的 `ANTHROPIC_API_KEY`/`AUTH_TOKEN`/`BASE_URL` 优先级高于 models.json 的 apiKey → 401；跑 pi 前清掉这三个变量（`env -u` 或 rc alias），`run-role.sh` 已内置清理。
 
-## 与 strategy_wiki 的关系（双轨期）
+## 与 strategy_wiki 的关系
 
-- `scripts/` 与 `templates/` 是**快照拷贝**——两边各自演化，改动需人工同步（长期可考虑 git subtree / 共享仓库）
-- strategy_wiki 有一批未 commit 的 pi 两篇 ingest，迁移动手前那边应先落 commit
-- 内容迁移（1124 页 + raw 全量）是独立决策：git clone 历史 / 直接拷目录 / 按主题选择性搬运——待定
+- 内容已**全量迁入**（2026-11-20，源库 fe3e4f4 时点）：1124 页（sources 522 / concepts 323 / entities 158 / synthesis 91 / notes 30）+ raw 全量 + index/log/changelog 历史；strategy_wiki 保留为 v1 历史存档，不再演进
+- 框架层（AGENTS.md / `.pi/` / `scripts/` / `templates/`）以本仓库版本为准：脚本清理过 4 个孤儿实验脚本，schema/模板洗过血统，index permalink 已改为 `pi-llmwiki/index`
+- 迁移基线 lint：errors=0 / warnings=1140（存量基线，见 `wiki/health/`）
 
 ## 下一步
 
 1. **日常运行**：shell rc 加 alias 清 ANTHROPIC_* 变量（见快速开始第 2 步），交互体验 `/ingest` `/query` `/batch` `/convert`；状态 / lint / 收尾直接对话，LLM 走原生工具
 2. **灌第一个源**：拿一篇新文章跑通 `/ingest` → finish-cycle → commit 全流程
-3. **内容迁移**：决定 strategy_wiki 1124 页怎么搬（全量/选择性）
-4. **可选增强**：成本护栏（`pi-budget-guard` 扩展 + New-API 额度）
+3. **可选增强**：成本护栏（`pi-budget-guard` 扩展 + New-API 额度）

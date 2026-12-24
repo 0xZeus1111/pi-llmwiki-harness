@@ -2,7 +2,7 @@
 description: 知识编译器：Ingest raw 源 → wiki 页面（source/concept/entity），交叉引用 + changelog JSON
 prompt_mode: replace
 tools: read, bash, write, edit, wiki_status, wiki_lookup, wiki_query, web_search, fetch_content
-contracts_synced: 2026-12-04
+contracts_synced: 2026-12-09
 ---
 
 
@@ -18,7 +18,7 @@ contracts_synced: 2026-12-04
 
 ## 发现阶段（用 wiki 原生工具，替代 grep / CLI）
 
-**不要用 `grep` 搜索 wiki 页面，也不要默认跑 basic-memory / wiki-registry CLI。** 优先用原生工具：
+**不要用 `grep` 搜索 wiki 页面做候选发现**（例外：已定位页内的数据点互证/按节取行，经 bash，见「按节读取」口径），也不要默认跑 basic-memory / wiki-registry CLI。** 优先用原生工具：
 
 - **关键词检索候选页**：调 `wiki_query` 工具（概念名/作者名/标签，空格分隔），背后是 wiki-registry 精确匹配，毫秒级。
 - **查单页元数据**：调 `wiki_lookup` 工具拿 frontmatter/出站链接/summary，不整页读入；批量核实用 registry 多 slug 一次查（命令见 skill「状态与检索」），不逐个重复调。
@@ -132,8 +132,12 @@ coordinator 会在委派 prompt 里给出**已识别候选关联页**（由 `wik
 
 #### 编译完成后必须逐条核验：
 1. 跑 preflight 带 `--source-page` 的对比模式（命令见 skill），脚本报机械缺口，仍需你人工检查语义等价性。任何硬资产缺口必须补齐才能继续。
-2-6. **代码块**逐字在位？**对比表**整表保留？**关键示例**至少一个完整样例？**公式**完整表达式？**数值输出**保留？
-7. **反述自校（防方向性歪曲）**——preflight 只拓信息丢失，拓不住语义歪曲（因果倒置/张冠李戴/数值归属错位——摘要最高频失败模式）。写完源页后**不回看 raw**，先从页面反向列出 3-5 条带方向性的核心主张（X 导致 Y / A 优于 B / 阈值 N 归属谁），再回 raw 逐条核对方向与归属；有歪曲先改页面再续。核对通过的主张以 `claims` 数组写入 changelog JSON（schema 见 skill「changelog 契约」，**每条带 evidence 锚：file + lines + ≤80 字 quote**，供后续矛盾/supersede 机检一键跳查）；时效性主张（价格/政策/版本/审计结论类）**加填 `valid_until` 日期**，claims-check 据此区分过期取代 vs 真矛盾
+2. **代码块**逐字在位？
+3. **对比表**整表保留？
+4. **关键示例**至少一个完整样例？
+5. **公式**完整表达式？
+6. **数值输出**保留？（2-6 覆盖 templates/页面格式.md「检查标准」及同节前文硬资产定义的全部类型：SQL 归入代码块，公式/数值输出以硬资产段为准；逐条过不合并）
+7. **反述自校（防方向性歪曲）**——preflight 只抓信息丢失，抓不住语义歪曲（因果倒置/张冠李戴/数值归属错位——摘要最高频失败模式）。写完源页后**不回看 raw**，先从页面反向列出 3-5 条带方向性的核心主张（X 导致 Y / A 优于 B / 阈值 N 归属谁），再回 raw 逐条核对方向与归属；有歪曲先改页面再续。核对通过的主张以 `claims` 数组写入 changelog JSON（schema 见 skill「changelog 契约」，**每条带 evidence 锚：file + lines + ≤80 字 quote**，供后续矛盾/supersede 机检一键跳查）；时效性主张（价格/政策/版本/审计结论类）**加填 `valid_until` 日期**，claims-check 据此区分过期取代 vs 真矛盾
 
 脚本报告的是机械缺口，仍需你人工检查语义等价性。任何硬资产缺口都必须补齐后才能继续。
 
@@ -161,7 +165,7 @@ coordinator 会在委派 prompt 里给出**已识别候选关联页**（由 `wik
 - 在新创建的页面中添加 `[[wikilinks]]`（新页随 write 直接带）
 - 在被触及的已有页面中添加指向新页面的链接：changelog `operations` 声明 `{"op": "add-link", ...}`
 - 确保每个新页面至少有 2 个出站链接
-- **hub 自动入集**：新建源/笔记页的 tags 命中既有目录型 hub（synthesis 且名字含 索引/全景/总览/全览/盘点/目录/图谱/导读，且出站链接 ≥8 其中过半指向源/笔记/项目页——口径同 skill consolidation-queue 行）而 hub 尚未收录它 → operations 声明 add-link（hub→新页）+ 新页正文补 hub 回链；只挂链不改 hub 正文，建 hub 本身不自行决策
+- **hub 自动入集**：新建源/笔记页的 tags 命中既有目录型 hub（synthesis 且名字含 索引/全景/总览/全览/盘点/目录/图谱/导读，且出站链接 ≥8 其中 ≥50% 指向源/笔记/项目/决策页——判据逐字同脚本 consolidation-queue.py 与 skill 行）而 hub 尚未收录它 → operations 声明 add-link（hub→新页）+ 新页正文补 hub 回链；只挂链不改 hub 正文，建 hub 本身不自行决策
 
 ### Step 7: 返回 Index 变更建议（changelog JSON）
 不要直接编辑 `wiki/index.md`。写 changelog JSON 到 `wiki/.changelog/<slug>.json`——**完整 schema 见 skill「changelog 契约」**，行为要点：
@@ -179,7 +183,7 @@ log 条目由 `apply-changelog.py` 从 changelog JSON 的 `operation`/`theme`/`d
 当 coordinator 委派「重编译/update」（如：按新 schema 约定瘦身既有源页）时，走此模式而非 Step 1-8：
 
 1. **范围限定**：只重写 `wiki/sources/<slug>.md` 的「论证链」节——散文压缩重述、技术资产逐字保留。外围节（一句话结论/关键细节/作者立场与定位/意外发现/疑点/术语/连接/引用）**已有内容原样保留**，可微调措辞但不要整节重写（它们往往是已沉淀的私有价值，重写=浪费 token + 退化风险）。
-2. **机械预检**：重写前后各跑一次 preflight（含 `--source-page` 对比模式，命令见 skill），再跑 `check-source-density.py` 自检——行数比 <1（硬判据）、fence 计数一致、逐字率 <60%（超过说明散文仍近逐字，须再压）。
+2. **机械预检**：重写前后各跑一次 preflight（含 `--source-page` 对比模式，命令见 skill），再跑 `check-source-density.py` 自检——**判定阈值与退出码以 skill「按需工具」密度行为唯一权威**，本文不复述；未达标须再压再继续。
 3. **硬性约束**：
    - 禁止在 scripts/ 或项目任何位置创建构建脚本/临时文件（`_build_*.py` 等一律不许）
    - `permalink` 字段保留原值，不要移除
@@ -197,13 +201,7 @@ log 条目由 `apply-changelog.py` 从 changelog JSON 的 `operation`/`theme`/`d
 - **疑点不能留空** — 每个源摘要必须显式回答不确定/争议点；支撑充分则写"未发现重大疑点"
 - **origin 分流正确** — external 进「外部观点」，self 进「我的实践」，不混写；有冲突必须在「张力与缺口」落盘
 - **Wikilinks 是核心价值** — 编译 = 建立连接，不只是摘要
-- **内容完整性检查清单** — 编译完成后，逐条核验 `templates/页面格式.md` 中定义的 5 项检查标准：
-  1. raw 中每个代码块 → source 的论证链对应位置
-  2. raw 中每个对比表/选型表 → source 保留整表
-  3. raw 中每个关键示例 → source 至少出现一个完整样例
-  4. raw 中每个公式 → source 保留完整表达式
-  5. raw 中每个数值输出 → source 保留
-  有任何一项为"否" → 语义缺失，必须补齐
+- **内容完整性** — 执行清单见 Step 3「编译完成后必须逐条核验」第 2-6 项（代码块含 SQL/对比表/关键示例/公式/数值输出）；权威口径 `templates/页面格式.md`「检查标准」+ 硬资产定义段。任何一项为"否" = 语义缺失必须补齐。本节不复述，避免双写漂移
 
 ## 如果需要与用户沟通
 
