@@ -2,6 +2,8 @@
 
 简体中文 | **[English](readme_en.md)**
 
+[![CI](https://github.com/0xZeus1111/pi-llmwiki-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/0xZeus1111/pi-llmwiki-harness/actions/workflows/ci.yml)
+[![pi ≥1.5.2](https://img.shields.io/badge/pi--ver-%E2%89%A51.5.2-blue)](https://github.com/earendil-works/pi)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 ## 它解决什么问题
@@ -151,12 +153,19 @@ pi-llmwiki-harness/
 | 回归题集怎么出题 | [eval/README.md](eval/README.md) |
 | 护栏拦哪些操作、怎么测 | `.pi/extensions/safety-guard.ts` + `scripts/test-safety-guard.mts` |
 | 怎么导出脱敏的公开版 | `bash scripts/export-public.sh` |
+| 怎么提 PR、改动要过哪些闸门 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 信任模型和已知安全边界 | [SECURITY.md](SECURITY.md) |
+| 历次行为断点（升级前看这里） | [CHANGELOG.md](CHANGELOG.md) |
 
 ## 下一步
 
 1. **编译第一篇资料**：拿一篇文章跑通 `/ingest` → 收尾 → commit 的完整流程
 2. **建自己的回归题集**：编译 10 份资料以上之后，往 `eval/golden.jsonl` 写几道"只有你的库答得出"的问题
 3. **可选增强**：接一个语义检索扩展（跨项目记忆场景有用）、加一个限制每轮 token 用量的扩展
+
+## 项目状态
+
+0.x 阶段，main 即发布面；行为断点记在 [CHANGELOG.md](CHANGELOG.md)。贡献方式见 [CONTRIBUTING.md](CONTRIBUTING.md)，用法讨论发 [Discussions](https://github.com/0xZeus1111/pi-llmwiki-harness/discussions)，安全漏洞按 [SECURITY.md](SECURITY.md) 私密报告。
 
 ## License
 

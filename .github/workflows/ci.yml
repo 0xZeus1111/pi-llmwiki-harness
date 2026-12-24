@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # 全部确定性脚本必须语法合法（bash 3.2 兼容口径，macOS 用户也能跑）
+      - name: bash syntax
+        run: |
+          for f in scripts/*.sh; do bash -n "$f"; done
+
+      - name: python compile
+        run: python3 -m compileall -q scripts eval
+
+      # 空模板库也必须全绿：这三步坏了说明脚本本体被改坏
+      - name: wiki smoke (status / lint / eval)
+        run: |
+          python3 scripts/wiki-status.py --json > /dev/null
+          OUT=$(python3 scripts/wiki-lint.py --summary 2>&1)
+          echo "$OUT"
+          if echo "$OUT" | grep -qE "错误：[1-9]"; then
+            echo "::error::wiki-lint 报出错误，见上方报告"; exit 1
+          fi
+          python3 eval/run-eval.py > /dev/null
+
+      # safety-guard 拦截判定的回归测试（与 scripts/run-selftest.sh 同判据，
+      # 但依赖走 npm 安装，适配 CI；本地开发仍用 run-selftest.sh）
+      - name: safety-guard unit test
+        run: |
+          mkdir -p .selftest
+          cd .selftest
+          npm init -y > /dev/null
+          npm install --no-save @earendil-works/pi-coding-agent > /dev/null
+          cp ../.pi/extensions/safety-guard.ts ./safety-guard.ts
+          cp ../scripts/test-safety-guard.mts ./test-safety-guard.mts
+          node --experimental-strip-types test-safety-guard.mts

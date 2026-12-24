@@ -1,0 +1,36 @@
+name: 功能提案 / Feature request
+description: 提出新机制、新脚本、流程改进
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        非平凡的改动请先开 issue 讨论再提 PR。
+        想法类（域词表怎么划、模板要不要加节）请发 Discussions。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 现在的流程在哪里过不去？给一次真实经历最好，比形容词有效
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的做法
+      description: 你希望它变成什么样（命令、产出、判定标准）
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及面
+      options:
+        - scripts（确定性脚本/收尾链）
+        - .pi/extensions（原生工具/护栏/状态注入）
+        - .pi/agents（角色定义）
+        - AGENTS.md / templates（schema 与页面契约）
+        - eval（回归题集）
+        - 其他
+    validations:
+      required: true

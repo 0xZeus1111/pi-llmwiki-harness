@@ -1,0 +1,42 @@
+name: 缺陷报告 / Bug report
+description: 报告一个可复现的问题（脚本判错、编译产出异常、护栏误拦/漏拦）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        描述清楚三件事：什么场景、跑了什么命令、期望什么/实际什么。
+        安装类摩擦最高优先处理，请尽量把环境信息填全。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 场景与现象
+      description: 你做了什么操作，出现了什么；最好带上是哪个环节（ingest / query / batch / convert / lint / 护栏拦截）
+      placeholder: |
+        1. 把 xx 文章放进 raw/
+        2. 说"编译这个"
+        3. 实际：index.md 出现了重复行；期望：只追加一条
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现命令与输出
+      description: 能复跑的命令 + 原样粘贴的输出（脚本类问题请附 `python3 scripts/finish-cycle.py --lint --shrink` 的相关片段）
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: 版本信息
+      description: pi 版本（`pi --version`）、node 版本、操作系统、所用模型
+      placeholder: pi 1.11.0 / node 22.12 / macOS 15 / claude-sonnet-x
+    validations:
+      required: true
+  - type: textarea
+    id: wiki-state
+    attributes:
+      label: 知识库状态（可选）
+      description: 涉及编译产物异常时，贴 `python3 scripts/wiki-status.py --json` 的输出
+      render: json

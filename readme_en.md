@@ -2,6 +2,8 @@
 
 English | **[简体中文](README.md)**
 
+[![CI](https://github.com/0xZeus1111/pi-llmwiki-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/0xZeus1111/pi-llmwiki-harness/actions/workflows/ci.yml)
+[![pi ≥1.5.2](https://img.shields.io/badge/pi--ver-%E2%89%A51.5.2-blue)](https://github.com/earendil-works/pi)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 ## What problem it solves
@@ -152,12 +154,19 @@ pi-llmwiki-harness/
 | How the regression questions are authored | [eval/README.md](eval/README.md) |
 | What the guard blocks, and how it's tested | `.pi/extensions/safety-guard.ts` + `scripts/test-safety-guard.mts` |
 | Exporting a redacted public version | `bash scripts/export-public.sh` |
+| How to contribute, what gates a PR must pass | [CONTRIBUTING.md](CONTRIBUTING.md) (Chinese) |
+| Trust model and declared security limits | [SECURITY.md](SECURITY.md) |
+| Behavior breaks between versions (read before upgrading) | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Next steps
 
 1. **Compile your first document**: run one article through the full `/ingest` → closing → commit cycle
 2. **Build your own regression set**: after compiling 10+ documents, write a few questions to `eval/golden.jsonl` that only your base can answer
 3. **Optional add-ons**: a semantic-search extension (useful for cross-project memory), and an extension that caps per-round token usage
+
+## Project status
+
+Pre-1.0; `main` is the release surface, and consumer-visible behavior breaks are recorded in [CHANGELOG.md](CHANGELOG.md). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md) (Chinese; issues and PRs in English are welcome). Open-ended questions: [Discussions](https://github.com/0xZeus1111/pi-llmwiki-harness/discussions). Vulnerabilities: private report per [SECURITY.md](SECURITY.md).
 
 ## License
 

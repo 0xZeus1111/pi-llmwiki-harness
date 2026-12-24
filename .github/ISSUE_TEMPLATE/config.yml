@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 用法讨论 / Ideas & discussion
+    url: https://github.com/0xZeus1111/pi-llmwiki-harness/discussions
+    about: 开放性问题、域词表设计、编译风格、使用心得都发这里；issue 只留缺陷和可落地的提案
